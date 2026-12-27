@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=LibreMaterials
+GenericName=Sample table
+Comment=One sample, all its measurements in one table (analysis only)
+Exec=LibreMaterials %f
+Icon=io.github.ohlincha.librematerials
+Terminal=false
+Categories=Science;Chemistry;Physics;
+MimeType=application/x-librematerials-sample;application/x-librematerials-project;
+StartupWMClass=LibreMaterials

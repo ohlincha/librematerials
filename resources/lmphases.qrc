@@ -1,0 +1,24 @@
+<RCC><qresource prefix="/lm-phases">
+    <file alias="index.csv">references/phases/index.csv</file>
+    <file alias="Fe2P_9012615.cif">references/phases/Fe2P_9012615.cif</file>
+    <file alias="FePO4_heterosite_1525576.cif">references/phases/FePO4_heterosite_1525576.cif</file>
+    <file alias="Li2O_1514092.cif">references/phases/Li2O_1514092.cif</file>
+    <file alias="Li3Fe2PO43_4002254.cif">references/phases/Li3Fe2PO43_4002254.cif</file>
+    <file alias="Li3PO4_beta_9012500.cif">references/phases/Li3PO4_beta_9012500.cif</file>
+    <file alias="Li3PO4_lithiophosphate_9012204.cif">references/phases/Li3PO4_lithiophosphate_9012204.cif</file>
+    <file alias="Li4Ti5O12_1001098.cif">references/phases/Li4Ti5O12_1001098.cif</file>
+    <file alias="LiC12_Missyul2017.cif">references/phases/LiC12_Missyul2017.cif</file>
+    <file alias="LiC18_Missyul2017.cif">references/phases/LiC18_Missyul2017.cif</file>
+    <file alias="LiC6_Missyul2017.cif">references/phases/LiC6_Missyul2017.cif</file>
+    <file alias="LiCoO2_4505482.cif">references/phases/LiCoO2_4505482.cif</file>
+    <file alias="LiFePO4_2100916.cif">references/phases/LiFePO4_2100916.cif</file>
+    <file alias="LiMn2O4_1513984.cif">references/phases/LiMn2O4_1513984.cif</file>
+    <file alias="LiNiO2_1533770.cif">references/phases/LiNiO2_1533770.cif</file>
+    <file alias="LiOH_H2O_2101141.cif">references/phases/LiOH_H2O_2101141.cif</file>
+    <file alias="LiPF6_Roehr1994.cif">references/phases/LiPF6_Roehr1994.cif</file>
+    <file alias="Na3V2PO42F3_1521543.cif">references/phases/Na3V2PO42F3_1521543.cif</file>
+    <file alias="Na3V2PO43_2225132.cif">references/phases/Na3V2PO43_2225132.cif</file>
+    <file alias="NMC111_4002443.cif">references/phases/NMC111_4002443.cif</file>
+    <file alias="NMC622_Xia2021.cif">references/phases/NMC622_Xia2021.cif</file>
+    <file alias="NMC811_Friedrich2019.cif">references/phases/NMC811_Friedrich2019.cif</file>
+</qresource></RCC>

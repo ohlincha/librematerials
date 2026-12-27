@@ -1,0 +1,3 @@
+<RCC><qresource prefix="/lm-species">
+    <file alias="species.json">references/species.json</file>
+</qresource></RCC>

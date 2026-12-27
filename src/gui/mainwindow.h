@@ -1,0 +1,111 @@
+#pragma once
+// One sample is a table: a row per measurement (method, file, date, who, result, notes). Once something is made from
+// it, a flow chart at the left shows where every sample comes from; a click shows that sample's table. Compounds sums
+// the results up per compound, Compare puts the samples side by side; the right panel explains the selected row.
+#include "core/presets.h"
+#include "core/samplemodel.h"
+
+#include <QMainWindow>
+
+class QLabel;
+class QPushButton;
+class QStackedWidget;
+class QTableWidget;
+class QTextBrowser;
+class FlowChart;
+class QComboBox;
+class QTableWidgetItem;
+class QDragEnterEvent;
+class QDropEvent;
+class QWidget;
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+    void editComposition();                   // what the user expects, weight %
+    bool exportResults(const QString &path);  // .json, else plain text: the sample shown
+    void showExample();                       // the offline simulator: the example sample
+    bool openProject(const QString &path);    // false: an error was shown
+    enum View { Table, Compounds, Compare };
+    void setView(int page);
+    bool openAny(const QString &path);        // a project, or a sample sent as one file (unpacked first)
+    bool sendCopy(const QString &path);       // the sample and its data in one file
+    void addFiles(const QStringList &files);  // to the shown sample
+    void importFolder(const QString &folder); // new sample from this folder (asks for confirmation)
+
+private:
+    void about();
+    void openDialog();
+    void newFromFolder();
+    bool save(bool askName);
+    void setMaterial(const lm::Material &m, const QString &path, bool example);
+    void newSample();
+    void addData();
+    void madeFrom();                          // a new sample made from the shown one
+    void sendDialog();
+    void chooseReferences();                  // a folder of own CIFs and cards
+    void referencesChanged();
+    void analyseAgain();
+    void removeMeasurement();
+    void moveMeasurements(const QVector<int> &rows, int stage);
+    void showSampleResults();
+    void setGas(int row, const QString &gas);
+    void setTechnique(int row, lm::Technique t);   // the user says what a file is: analysed again
+    void rebuildChart();
+    void showTable();
+    void showMeasurement(int row);
+    lm::Measurement *measurementAt(int row);
+    void changed();                           // unsaved, and the counts
+    void dragEnterEvent(QDragEnterEvent *e) override;
+    void dropEvent(QDropEvent *e) override;
+    void showStage(int component, int stage);
+    void fitGrid();
+    void showEvidence(int row, int column);              // a cell of the stage grid
+    void showEvidenceFor(const QString &compound, int technique);   // at m_stage; technique < 0: every technique
+    void showHistory();
+    QVector<int> stageOrder() const;   // the component's stages, depth first (branches after their parent)
+    void openFile(int row);            // in the program the system uses for it
+    void refreshTitle();
+    void editStage();                         // the sample's name, what was done, parameters, preparation
+    bool okToReplace();                       // unsaved changes: save, discard or stay (false: stay)
+    void closeEvent(QCloseEvent *e) override; // unsaved changes: save, discard or stay
+    void help(const QString &page);
+
+    QVector<const lm::Measurement *> stageMeasurements() const { return stageMeasurements(m_stage); }
+    QVector<const lm::Measurement *> stageMeasurements(int stage) const;
+    QVector<lm::Technique> stageTechniques() const;   // the techniques with evidence at this stage, in a fixed order
+
+    lm::Material m_material;
+    lm::Preset m_preset;
+    QString m_path;              // the project file; empty: not saved yet
+    bool m_dirty = false;        // changed since opened or saved
+    bool m_example = false;      // the example sample: never saved over a file without asking for a name
+    int m_component = 0, m_stage = 0;
+    QStringList m_rows;          // the grid's compounds
+    bool m_histTurned = false;   // Compare: one row per sample
+    QVector<int> m_histStages;   // the history's columns (after the first)
+    QStringList m_histRows;      // the history's compounds (after the questions)
+
+    QLabel *m_name = nullptr, *m_kind = nullptr;
+    QWidget *m_left = nullptr;
+    QComboBox *m_componentBox = nullptr;
+    FlowChart *m_chart = nullptr;
+    QWidget *m_head = nullptr;
+    QLabel *m_stageTitle = nullptr, *m_stageInfo = nullptr, *m_hint = nullptr;
+    QPushButton *m_editStage = nullptr, *m_add = nullptr, *m_made = nullptr;
+    QTableWidget *m_table = nullptr;
+    QPushButton *m_more = nullptr;          // files that say nothing: hidden until asked for
+    bool m_showQuiet = false;
+    QVector<QPair<int, int>> m_tableRows;   // the table's rows: specimen, measurement
+    QWidget *m_questions = nullptr;
+    QTableWidget *m_grid = nullptr;
+    QStackedWidget *m_pages = nullptr;
+    QTableWidget *m_history = nullptr;
+    QPushButton *m_viewTable = nullptr, *m_viewStage = nullptr, *m_viewHistory = nullptr;
+    QWidget *m_empty = nullptr;
+    QWidget *m_right = nullptr;
+    QLabel *m_rightTitle = nullptr;
+    QTextBrowser *m_evidence = nullptr;
+    QLabel *m_status = nullptr;
+};

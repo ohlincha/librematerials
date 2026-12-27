@@ -1,0 +1,23 @@
+file,name,note
+LiFePO4_2100916.cif,LiFePO₄ (olivine)
+FePO4_heterosite_1525576.cif,FePO₄ (heterosite)
+LiCoO2_4505482.cif,LiCoO₂ (layered)
+LiMn2O4_1513984.cif,LiMn₂O₄ (spinel)
+LiNiO2_1533770.cif,LiNiO₂ (layered R-3m)
+Li3PO4_lithiophosphate_9012204.cif,Li₃PO₄ (γ)
+Li3PO4_beta_9012500.cif,Li₃PO₄ (β)
+Li2O_1514092.cif,Li₂O
+LiOH_H2O_2101141.cif,LiOH·H₂O
+NMC111_4002443.cif,NMC (layered; cell of NMC111)
+Na3V2PO42F3_1521543.cif,Na₃V₂(PO₄)₂F₃
+Fe2P_9012615.cif,Fe₂P
+Na3V2PO43_2225132.cif,Na₃V₂(PO₄)₃
+Li3Fe2PO43_4002254.cif,Li₃Fe₂(PO₄)₃ (rhombohedral)
+Li4Ti5O12_1001098.cif,Li₄Ti₅O₁₂ (LTO)
+NMC622_Xia2021.cif,NMC622
+NMC811_Friedrich2019.cif,NMC811
+LiPF6_Roehr1994.cif,LiPF₆,air
+LiC6_Missyul2017.cif,LiC₆,air
+LiC12_Missyul2017.cif,LiC₁₂,air
+LiC18_Missyul2017.cif,LiC₁₈,air
+mix,olivine LiₓFePO₄; cell between LiFePO₄ and FePO₄,LixFePO4,Li,FePO4_heterosite_1525576.cif,LiFePO4_2100916.cif

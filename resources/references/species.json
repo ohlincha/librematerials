@@ -1,0 +1,25 @@
+{
+"format": "librexps-species 1",
+"references": [
+ "- **[Ge]** L. Gehrlein, PhD thesis, KIT 2022, Table 4 (compiled from Dedryvère et al., J. Electrochem. Soc. 152 (2005) A689 and J. Phys. Chem. B 109 (2005) 15868; C 1s 285.0 eV).",
+ "- **[He]** A. M. Herstedt, D. P. Abraham, J. B. Kerr, K. Edström, Electrochim. Acta 49 (2004) 5097 (graphite 284.5 eV).",
+ "- **[Sh]** V. Sharova, PhD thesis, KIT 2017 (graphite 284.6 eV).",
+ "- **[Ma]** A. N. Mansour et al., J. Electrochem. Soc. 163 (2016) A2911, doi:10.1149/2.0331614jes.",
+ "- Luo et al., Materials 14 (2021) 2826, doi:10.3390/ma14112826 (LiFePO₄). Yi et al., ACS Omega 5 (2020) 9752, doi:10.1021/acsomega.9b04165. Meng et al., Chem. Eng. J. (2025) 167099, doi:10.1016/j.cej.2025.167099.",
+ "- Li X. et al., Micromachines 14 (2023) 907, doi:10.3390/mi14050907 (NCM811; C 1s 284.6 eV). Bekzhanov et al., Nanomaterials 12 (2022) 2188, doi:10.3390/nano12132188. Xiao et al., Molecules 29 (2024) 1414, doi:10.3390/molecules29061414.",
+ "- Akhtar et al., J. Mater. Chem. A 11 (2023) 25650, doi:10.1039/D3TA04239A (Na₃V₂(PO₄)₂F₃; C 1s 284.8 eV). Guo et al., Front. Chem. 7 (2019) 689, doi:10.3389/fchem.2019.00689. Abraham et al., Int. J. Mol. Sci. 22 (2021) 12045, doi:10.3390/ijms222112045."
+],
+"species": [
+{"name": "LiFePO₄", "after": "Cu²⁺ carbonate-hydroxide", "source": "Luo et al., Materials 14 (2021) 2826: Fe2+ 709.8, P 2p 133.9, O 1s 531.4; Yi et al., ACS Omega 5 (2020) 9752: Fe 2p 710.4, P 2p 133.91, O 1s 532.15; Meng et al., Chem. Eng. J. (2025) 167099: 710.31", "sites": [{"line": "Fe 2p", "label": "Fe²⁺", "be": 710.3, "lo": 709.6, "hi": 710.8, "n": 1}, {"line": "P 2p", "label": "", "be": 133.9, "lo": 133.4, "hi": 134.4, "n": 1}, {"line": "O 1s", "label": "", "be": 531.7, "lo": 531.2, "hi": 532.3, "n": 0}], "not_checked": ["Li"], "label": {"name": "LiFePO4", "pattern": "LFP|LiFePO4", "needs": {"Li": 1, "Fe": 1, "P": 1}}},
+{"name": "Fe³⁺ (FePO₄)", "after": "LiFePO₄", "source": "Luo 2021: Fe3+ 711.9; Meng 2025: delithiated 712.35", "sites": [{"line": "Fe 2p", "label": "", "be": 712.1, "lo": 711.5, "hi": 712.7, "n": 0}]},
+{"name": "Ni²⁺ (NMC)", "after": "Fe₂O₃", "source": "Li et al., Micromachines 14 (2023) 907 (NCM811, C 1s 284.6): 854.29", "sites": [{"line": "Ni 2p", "label": "", "be": 854.5, "lo": 854.0, "hi": 855.0, "n": 0}]},
+{"name": "Ni³⁺ (NMC)", "after": "Ni²⁺ (NMC)", "source": "Li 2023: 855.46", "sites": [{"line": "Ni 2p", "label": "", "be": 855.7, "lo": 855.3, "hi": 856.1, "n": 0}]},
+{"name": "Mn⁴⁺ (NMC)", "after": "Ni(OH)₂", "source": "Li 2023: 642.3", "sites": [{"line": "Mn 2p", "label": "", "be": 642.5, "lo": 642.0, "hi": 643.0, "n": 0}]},
+{"name": "Co³⁺ (NMC, LiCoO₂)", "after": "Mn₂O₃", "source": "Li 2023: 779.6; Bekzhanov et al., Nanomaterials 12 (2022) 2188: 779.7; Xiao et al., Molecules 29 (2024) 1414: 779.82", "sites": [{"line": "Co 2p", "label": "", "be": 779.8, "lo": 779.4, "hi": 780.2, "n": 0}], "label": {"name": "NMC", "pattern": "NMC", "needs": {"Li": 0, "Ni": 0, "Mn": 0, "Co": 0}}},
+{"name": "Na₃V₂(PO₄)₂F₃", "after": "V³⁺ (V₂O₃)", "source": "Akhtar et al., J. Mater. Chem. A 11 (2023) 25650: V3+ 516.98 (C 1s 284.8); Guo et al., Front. Chem. 7 (2019) 689: 515.7 (284.8); Abraham et al., Int. J. Mol. Sci. 22 (2021) 12045: F 1s ~685", "sites": [{"line": "V 2p", "label": "V³⁺", "be": 516.6, "lo": 515.6, "hi": 517.3, "n": 2}, {"line": "F 1s", "label": "", "be": 685.0, "lo": 684.5, "hi": 685.5, "n": 3}], "not_checked": ["Na", "P", "O"]},
+{"name": "ROCO₂Li (alkyl carbonate)", "after": "Na₂CO₃", "source": "[Ge] after Dedryvère et al., J. Phys. Chem. B 109 (2005) 15868: C 1s 290.1, O 1s 532.5, Li 1s 55.5 (C 1s 285.0)", "sites": [{"line": "Li 1s", "label": "", "be": 55.3, "lo": 54.9, "hi": 55.8, "n": 1}, {"line": "C 1s", "label": "", "be": 289.9, "lo": 289.5, "hi": 290.5, "n": 1}, {"line": "O 1s", "label": "", "be": 532.3, "lo": 531.9, "hi": 532.8, "n": 0}]},
+{"name": "LiPF₆", "after": "ROCO₂Li (alkyl carbonate)", "source": "[Ge] F 1s 687.2, P 2p 137.2-137.5 (285.0); [He] P 2p3/2 ~137.1; [Sh] F 1s 686.8, P 2p 137", "sites": [{"line": "F 1s", "label": "", "be": 687.0, "lo": 686.5, "hi": 687.5, "n": 6}, {"line": "P 2p", "label": "", "be": 137.1, "lo": 136.6, "hi": 137.6, "n": 1}], "not_checked": ["Li"]},
+{"name": "LixPOyFz", "after": "LiPF₆", "source": "[Ge] F 1s 688, P 2p 134.5 (285.0); [He] P 2p3/2 ~134.6; [Sh] P 2p 134.2; [Ma] F 1s 686.5-686.8 (284.4)", "sites": [{"line": "F 1s", "label": "", "be": 687.3, "lo": 686.8, "hi": 687.9, "n": 0}, {"line": "P 2p", "label": "", "be": 134.3, "lo": 133.9, "hi": 134.9, "n": 0}], "not_checked": ["Li", "O"]},
+{"name": "PVDF", "after": "Li₃PO₄", "source": "NIST: Clark, Brennan, J. Electron Spectrosc. 47 (1988) 93: CH2 286.1, CF2 290.6; [Ma] 286, 290.6, F 1s 687.6-687.8 (285.0); [He] F 1s 687.8", "sites": [{"line": "C 1s", "label": "CH₂", "be": 286.0, "lo": 285.7, "hi": 286.4, "n": 1, "starts": false}, {"line": "C 1s", "label": "CF₂", "be": 290.5, "lo": 290.1, "hi": 291.0, "n": 1}, {"line": "F 1s", "label": "", "be": 687.7, "lo": 687.2, "hi": 688.1, "n": 2}], "confirm": {"line": "F 1s", "in": "C 1s", "site": "CF₂"}, "same_as": ["cf2", "pvdf"]}
+]
+}

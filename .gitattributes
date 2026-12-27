@@ -1,0 +1,2 @@
+*.sh text eol=lf
+cmake/sisters.txt text eol=lf

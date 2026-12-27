@@ -1,0 +1,88 @@
+<h2>Methods</h2>
+<h3>Weight of a measurement</h3>
+<p>Each measurement carries the verdict of the program that analysed it.</p>
+<table cellpadding="4">
+<tr><td><b>Usable</b></td><td>settles a question alone</td></tr>
+<tr><td><b>Usable, with care</b></td><td>settles only with a second technique agreeing</td></tr>
+<tr><td><b>Not reportable</b></td><td>no weight; shown struck through, with the reason and what to do (refit or measure again)</td></tr>
+<tr><td><b>Not checked</b></td><td>no checker for that technique yet: shown, never decides</td></tr>
+</table>
+<h3>One answer per compound and stage</h3>
+<ul>
+<li><b>No data, no conclusion.</b> A technique that did not look says nothing.</li>
+<li><b>Present</b>: found by one usable measurement, or by two measurements with care from different techniques.</li>
+<li><b>Absent (measured)</b>: only a measured absence rules out, within what the technique sees (XRD: crystalline
+phases above the scan's detection limit; XPS: the surface; EDS never rules out H, He, Li or Be). The same
+settling rule applies.</li>
+<li>A settled absence outweighs <i>possible</i> and <i>could be hidden</i> (the technique could not tell, e.g. a
+phase whose lines lie under another's).</li>
+<li><b>Measurements disagree</b>: a settled finding against a settled absence. Compare the specimens' preparation
+(surface or bulk, rinsed or not) before trusting either.</li>
+<li><b>Could be present</b>: indications only.</li>
+<li><i>Confirmed by</i> and <i>Found by</i> name only methods whose measurement was checked. Raman and IR bands are listed beside
+them as not checked: they agree, but confirm nothing.</li>
+<li>A scan needs care because of a stray peak, or because another phase is offset (a foil sits at its own height): a phase with
+at least 8 lines, none of the strong ones missing, and the cell of its reference within 1 % is present all the same. A phase
+that is itself offset by more than 0.1° keeps the care.</li>
+</ul>
+<h3>One composition from all methods</h3>
+<p>The program looks for the weight fractions that fit all measurements of the sample at once. Each method counts for what it measures:
+<b>XRD</b> for the ratios of the crystalline phases (it says nothing about binder or carbon black); <b>TGA</b> for what the whole sample
+loses or gains (in N₂ the binder; in air binder and carbon burn and LiFePO₄ gains 5.1 %); <b>EDS</b> for the ratios of the elements,
+without H, Li and C. <b>XPS</b> sees only the surface and does not enter; a compound that only XPS shows is taken as a thin layer. <b>IR</b>
+and <b>Raman</b> say which compounds to consider. Your expected composition is compared afterwards; its numbers are not used.</p>
+<p><i>80 ± 2</i>: one standard deviation. <i>&lt; 3</i> and <i>0–23</i>: 95 % range. <i>Not decided</i>: several amounts fit equally well; the
+evidence says which sum is known and which measurement would separate the parts. <i>79 ± 5 if no carbon black</i>: no measurement shows carbon black; if there is some, the amount is lower, and the evidence gives the full range. <i>*</i>: right only if the sample holds nothing
+else; glass or another amorphous material that nobody looked for makes all such amounts too high. To measure an amorphous part: add a known mass of a crystalline standard (10–20 wt% corundum or silicon) to the powder, mix well and repeat the XRD; if the standard comes out higher than weighed in, the difference is amorphous. When two methods contradict each other, both are named and the range covers both.</p>
+<p>Assumed: PVDF loses 75 ± 15 % of its mass in N₂ up to 650 °C, Na-CMC 61 ± 8 %, SBR and PTFE 95 ± 10 %, PAA 85 ± 10 %, other polymers 80 ± 20 %; in air all burn completely, only Na-CMC leaves sodium carbonate (loss 72 ± 8 %); in air, graphite is burnt to 80 ± 20 % at 850 °C and to 50 ± 30 % below; a layer seen only by XPS
+is 0 ± 2 wt% of the sample. On 1500 calculated samples 97 % of the decided amounts lay within two standard deviations, 95 % with measurement errors outside these assumptions; with a hidden glass in the sample only half of those marked * did.</p>
+<h3>Amounts and elements of single methods</h3>
+<p><b>XRD</b>: weight % from the peak areas and the calculated absolute intensities, semi-quantitative (no Rietveld refinement),
+± one standard deviation. 100 % is the crystalline phases found; amorphous material (binder, carbon black, glass) is not in it.
+Mol% counts formula units, so graphite (12 g/mol) has a much larger mol% than wt%.</p>
+<p><b>Carbon</b>: XRD finds graphite, not carbon black. Its amount is that of graphite; Raman D and G bands show both kinds. A few
+wt% of graphite, or very small crystallites, give one clear peak, at 26.5°, close to the strongest of quartz: graphite then
+<i>could be present</i>. Raman tells them apart (graphite G band near 1580 cm⁻¹; quartz near 464 cm⁻¹).</p>
+<p><b>Al or LiF</b>: both are cubic with nearly the same cell, so their XRD lines nearly coincide. F 1s and Al 2p in XPS, or EDS,
+tell them apart.</p>
+<p><b>At.%</b>: without H, which XPS does not see. XRD: the crystalline part of the bulk. XPS: the top 5–10 nm. Its ± is assumed,
+10 % of the value, 20 % when the amounts need care, because LibreXPS gives none for them.</p>
+<p>A difference is mentioned when it is larger than 2 at.% and twice the uncertainty. More at the surface: a layer, or carbon
+from the air. Less at the surface: covered. Less in XRD than expected: that part may be amorphous. No average of XRD and XPS is
+formed, because they see different parts of the sample.</p>
+<h3>IR bands</h3>
+<p>IR spectra are read and their bands picked by LibreIR's own code (peaks at S/N 10). A compound counts as found
+when two or more of its bands are present within 8 cm⁻¹, possible with one. A band that is not seen rules nothing
+out (overlapping bands, weak absorbers, ATR depth). There is no checker for IR files yet: IR is shown, never decides.</p>
+<table cellpadding="3">
+<tr><td>PVDF</td><td>1177, 880 cm⁻¹ (present in the α, β and γ phases)</td><td>X. Cai, T. Lei, D. Sun, L. Lin, RSC Adv. 7 (2017) 15382, doi:10.1039/C7RA01267E</td></tr>
+<tr><td>LiFePO₄</td><td>1139, 1095, 1056, 973 (PO₄ stretching), 637, 551 cm⁻¹ (bending)</td><td>J. Ni, Y. Wang, RSC Adv. 5 (2015) 30537, doi:10.1039/C5RA04744G</td></tr>
+</table>
+<h3>Raman bands</h3>
+<p>Raman spectra are read by LibreRaman's own code (CSV/TXT, SPC, JCAMP-DX; a .wdf through its text export with
+the same name), the baseline removed (ALS) and bands picked at S/N 5. Matching follows the IR rule: two or more
+bands found within the tolerance, present; one, possible; none, nothing is said (fluorescence, a weak scatterer
+or a dark sample can hide any band). When D and G are found, LibreRaman's carbon fit gives I<sub>D</sub>/I<sub>G</sub>
+(by area). There is no checker for Raman files yet: Raman is shown, never decides.</p>
+<table cellpadding="3">
+<tr><td>LiFePO₄</td><td>949 (PO₄ ν1), 995, 1067 cm⁻¹ (ν3); ± 5 cm⁻¹</td><td rowspan="2">J. Wu et al., Nanotechnology 24 (2013) 424009, doi:10.1088/0957-4484/24/42/424009</td></tr>
+<tr><td>FePO₄</td><td>908, 959 (ν1), 1126 cm⁻¹; ± 5 cm⁻¹ (its 1068 band is LiFePO₄'s 1067, so not used)</td></tr>
+<tr><td>Carbon</td><td>D 1350, G 1580 cm⁻¹; ± 30 cm⁻¹ (disordered carbons shift both); graphite and conductive carbon alike</td><td>A. Sadezky, H. Muckenhuber, H. Grothe, R. Niessner, U. Pöschl, Carbon 43 (2005) 1731, doi:10.1016/j.carbon.2005.02.018</td></tr>
+<tr><td>PVDF</td><td>880, 1404, 1431, 2975 cm⁻¹ (in both α- and β-rich PVDF); ± 8 cm⁻¹</td><td>O. Gryshkov et al., Int. J. Mol. Sci. 22 (2021) 11373, doi:10.3390/ijms222111373</td></tr>
+</table>
+<h3>TGA steps</h3>
+<p>TGA runs (text and CSV exports, and LibreThermal's own run files) are read and analysed by LibreThermal's own
+code: mass-loss steps from DTG peaks with tangent onsets, the residue, and its checks. A run with a Stop finding is
+not reportable and says nothing; warnings make it usable with care. LibreMaterials adds the largest mass gain.
+A step only says a compound <i>could</i> be there: several compounds share a range, and a missing step rules
+nothing out (a small amount, an overlapping step, a compound already gone). Carbon burn-off and the oxidation gain
+of LiFePO₄ need oxygen and are only read from runs in air. Ranges are for 5–10 K/min.</p>
+<table cellpadding="3">
+<tr><td>Adsorbed water</td><td>loss, DTG peak below 150 °C (any atmosphere)</td><td>J. Ni, Y. Wang, RSC Adv. 5 (2015) 30537, doi:10.1039/C5RA04744G</td></tr>
+<tr><td>PVDF</td><td>loss, DTG peak 380–600 °C (any atmosphere; in air carbon burns in the same range)</td><td>T. Tawalbeh, Y. Sun, H. Wang, Y. Jing, H. Liu, Y. Wang, J. Hazard. Mater. 517 (2026) 143403, doi:10.1016/j.jhazmat.2026.143403</td></tr>
+<tr><td>Carbon</td><td>loss, DTG peak 350–600 °C, air only</td><td rowspan="2">N. Delaporte, M. L. Trudeau, D. Bélanger, K. Zaghib, Materials 13 (2020) 942, doi:10.3390/ma13040942; LiFePO₄ also Tawalbeh et al. (above)</td></tr>
+<tr><td>LiFePO₄</td><td>mass gain of 0.5 % or more, half reached at 300–600 °C, air only: oxidation to Li₃Fe₂(PO₄)₃ + Fe₂O₃. Full oxidation gains 5.07 % of the LiFePO₄ mass (from the atomic weights; 5.1 wt% in Ni and Wang), so the gain gives a lower bound of the LiFePO₄ share.</td></tr>
+</table>
+<h3>Compounds</h3>
+<p>Compounds are matched by formula, whatever order a program writes it in (LiFePO₄ = FeLiO₄P). The chemistry's
+preset lists the compounds expected; any other compound found or suspected is added below them.</p>

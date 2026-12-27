@@ -1,0 +1,44 @@
+<h2>LibreMaterials: instructions</h2>
+<p>A sample is a table: one row per measurement. Everything else is optional.</p>
+<ol>
+<li><b>Start</b>: <i>New sample…</i>, or open a file someone sent you (double-click it, or File ▸ Open). The example sample shows
+how it looks with data.</li>
+<li><b>Add the measurements</b>: drop the files on the window, or <i>Add data…</i>. Each file is recognised and analysed; the
+<i>Result</i> column says what it found. A row marked <b>?</b> is a file whose method was not recognised: right-click ▸
+<i>This is…</i>.</li>
+<li><b>Fill in</b> the date, who measured it, and notes: click a cell and type.</li>
+<li><b>Click a row</b> to see the details on the right: what was found and why, how far the result can be trusted, and what to
+do if it cannot.</li>
+</ol>
+<h3>A folder with several samples</h3>
+<p>File ▸ <i>New sample from a folder…</i> lists all files. Each folder with measurements is a sample with the folder's name; a
+folder named after a method (<i>batch 1/XRD</i>) belongs to the one above. Wrong sample: select the files (Ctrl or Shift), pick
+or type the sample below the list, <i>Set</i>. The samples stand side by side; what was made from what, you say afterwards.</p>
+<h3>When something is made from a sample</h3>
+<p>Dried, mixed, cast to an electrode, cycled: <i>Made something from this…</i>. A flow chart then shows which sample came
+from which; click a box to see its table. A sample can be made from several others (tick them in the same window).
+<i>Compare</i> puts the samples side by side. With more than six samples, <i>Compare</i> has one row per sample: the
+compounds found, with their amounts. Rows in the wrong sample: select them (Ctrl or Shift), right-click ▸ <i>Belongs to…</i>.</p>
+<h3>Compounds</h3>
+<p>What all the measurements of a sample say together, one line per compound. Click a line for the evidence.</p>
+<p><i>Amount</i> is the weight % of the whole sample, from all methods together, with the methods that decide it (Methods).
+<i>*</i>: only if nothing else is in the sample.</p>
+<p>In the evidence, <i>XRD alone</i> is the share among the crystalline phases found. <i>&lt; 4.9</i>: not found; 4.9 wt% or more would have
+shown. <i>(1 line)</i>: a rough amount, it rests on a single peak. <i>or LiF</i>: two phases with nearly the same lines; one of
+them is there, and XRD does not say which.</p>
+<p>File ▸ <i>Expected composition</i>: type what you weighed in, in weight %, for example <i>LiFePO4 80, C 15, PVDF 5</i>.
+Polymers by name: PVDF, Na-CMC, SBR, PTFE, PAA. <i>Na-CMC + SBR 4</i>: both, 4 % together; <i>PVDF or PTFE 5</i>: one of them. Each
+compound is then confirmed, contradicted, not seen although expected, or unknown, with the methods that could tell. Under
+<i>Evidence</i>, the elements in at.% of XRD (bulk) and XPS (surface) stand beside those of your composition.</p>
+<p>File ▸ <i>Export results</i> writes all this as text or JSON.</p>
+<h3>Send a sample to someone</h3>
+<p>File ▸ <i>Make a copy to send…</i> writes one file with the table and all the data files. The other person needs LibreMaterials
+and opens the file; it unpacks to a folder of the same name. Their copy is their own: changes there do not come back by
+themselves.</p>
+<h3>TGA</h3>
+<p>If the file does not state the gas, right-click the row ▸ <i>Gas of this run</i>. Without the gas, a run gives no amounts.</p>
+<h3>XRD references</h3>
+<p>Scans are compared with the built-in structures. Settings ▸ XRD references ▸ <i>Search the open database</i> finds more by
+formula (LiFePO4), elements (Li Ni Mn Co O) or name. <i>For this sample</i> adds your own
+structures (CIF or card) to the open sample only. All scans of the open sample are then analysed again.</p>
+<p>LibreMaterials controls no instrument, and never changes a data file.</p>

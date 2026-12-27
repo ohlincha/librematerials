@@ -1,0 +1,10 @@
+# The sister programs whose analysis code is compiled into LibreMaterials: folder, repository, tag or full commit.
+# The only place: CMake compares the source trees with it (cmake/sisters.cmake), packaging/sisters.sh and the release
+# workflow check them out from it. After changing a line: build, ctest, and read that program's changes for the link code.
+librexrd      ohlincha/librexrd      0eec92ba74ca5af84ca4bde368d15a179e510007
+librexps      ohlincha/librexps      v0.2.1
+libreir       ohlincha/libreir       5328af481cb72446a3f94ae5e1fd122191ccbfc4
+libreraman    ohlincha/libreraman    3ea40a3897d944c6265c9fa607f13d0b909b0837
+librethermal  ohlincha/librethermal  311f171f63d6f56bfb9a6dfd5f4cf47b3b0e0af4
+libreechem    ohlincha/libreechem    a5e26a6c2a1e438d28f9759071f2a88a48fc4ad5
+libreeds      ohlincha/libreeds      3a7377463db122b8ec8ddf4d6e3ed0d8b9fa26c8
