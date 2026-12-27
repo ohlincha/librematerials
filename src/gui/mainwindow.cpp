@@ -1041,7 +1041,7 @@ void MainWindow::madeFrom() {
     auto *what = new QLineEdit;
     what->setPlaceholderText(QStringLiteral("e.g. dried at 80 °C, 12 h"));
     auto *name = new QLineEdit;
-    name->setPlaceholderText(QStringLiteral("e.g. N₂ 500 °C"));
+    name->setPlaceholderText(QStringLiteral("e.g. batch 2, dried"));
     f->addRow(QStringLiteral("What was done"), what);
     f->addRow(QStringLiteral("Name of the new sample"), name);
     auto *with = new QLineEdit;
