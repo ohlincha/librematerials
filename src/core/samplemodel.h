@@ -73,6 +73,7 @@ struct MassChanges {
     double gain = 0;             // the largest rise
     double toT = NAN;            // °C, the end of the run
     bool typed = false;          // the gas was set by the user: kept when the file is analysed again
+    double gainMidT = NAN;       // °C, where the rise is half done; NAN: not known (files before 0.2.1)
 };
 
 struct Measurement {

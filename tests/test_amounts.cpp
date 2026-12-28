@@ -153,6 +153,11 @@ static void known() {
     pure.shares = {PhaseShare{"LiFePO4", 95, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"Al", 5, 1, NAN, NAN, NAN, {}, {}}};
     const Composition glass = solveComposition({LFP, AL}, {pure, gain});
     check(glass.unseen.v > 50 && glass.unseen.v < 85 && glass.clashes.isEmpty(), "a part no method sees");
+    // review 10: a gain far outside 300-600 °C is not taken for LiFePO4 oxidising (it would ask for 79 % of it)
+    Observation late = gain;
+    late.mass.gain = 4, late.mass.net = 0.5 * 5.07, late.mass.gainMidT = 800;
+    const Composition l = solveComposition({LFP, AL}, {half, late});
+    check(std::abs(of(l, "LiFePO4").wt.v - 50) < 6 && l.clashes.isEmpty(), "a late gain is not LiFePO4's");
     // review 7: an XRD limit bounds only crystals; 20 % of amorphous LiF measured by the elements stays 20 %
     Observation alOnly;
     alOnly.shares = {PhaseShare{"Al", 100, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"LiF", NAN, NAN, NAN, NAN, 2, {}, {}}};

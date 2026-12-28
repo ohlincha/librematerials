@@ -75,7 +75,7 @@ QJsonObject toJson(const Material &m, const QString &projectDir) {
                     }
                     if (const MassChanges &c = x.mass; !c.atmosphere.isEmpty()) {
                         auto n = [](double v) { return std::isfinite(v) ? QJsonValue(v) : QJsonValue(); };
-                        o["mass_changes"] = QJsonObject{{"atmosphere", c.atmosphere}, {"water", c.water}, {"loss", n(c.loss)}, {"net", n(c.net)}, {"gain", c.gain}, {"to_T", n(c.toT)}, {"gas_typed", c.typed}};
+                        o["mass_changes"] = QJsonObject{{"atmosphere", c.atmosphere}, {"water", c.water}, {"loss", n(c.loss)}, {"net", n(c.net)}, {"gain", c.gain}, {"to_T", n(c.toT)}, {"gas_typed", c.typed}, {"gain_mid_T", n(c.gainMidT)}};
                     }
                     if (x.redo != Redo::None) o["redo"] = key(kRedo, x.redo);
                     if (!x.summary.isEmpty()) o["summary"] = x.summary;
@@ -161,7 +161,7 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
                         x.shares << PhaseShare{p["compound"].toString(), p["wt"].toDouble(NAN), p["wt_s"].toDouble(NAN), p["mol"].toDouble(NAN), p["mol_s"].toDouble(NAN), p["limit"].toDouble(NAN), p["note"].toString(), p["mark"].toString()};
                     }
                     const QJsonObject mc = xv["mass_changes"].toObject();
-                    x.mass = {mc["atmosphere"].toString(), mc["water"].toDouble(), mc["loss"].toDouble(NAN), mc["net"].toDouble(NAN), mc["gain"].toDouble(), mc["to_T"].toDouble(NAN), mc["gas_typed"].toBool()};
+                    x.mass = {mc["atmosphere"].toString(), mc["water"].toDouble(), mc["loss"].toDouble(NAN), mc["net"].toDouble(NAN), mc["gain"].toDouble(), mc["to_T"].toDouble(NAN), mc["gas_typed"].toBool(), mc["gain_mid_T"].toDouble(NAN)};
                     x.redo = fromKey(kRedo, xv["redo"].toString(), Redo::None);
                     x.conditions = fields(xv["conditions"].toArray());
                     x.summary = xv["summary"].toString(), x.part = xv["part"].toString();

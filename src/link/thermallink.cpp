@@ -59,7 +59,7 @@ Measurement fromRun(const thermal::Run &run, const thermal::TgaSettings &st) {
         }
         MassChanges &c = m.mass;
         c.atmosphere = d.atmosphere == TgaAtmosphere::Air ? QStringLiteral("air") : d.atmosphere == TgaAtmosphere::Inert ? QStringLiteral("inert") : QString();
-        c.toT = d.toT, c.gain = d.gainPct, c.loss = 0;
+        c.toT = d.toT, c.gain = d.gainPct, c.gainMidT = d.gainMidT, c.loss = 0;
         for (const TgaStepData &s : d.steps) (s.peak < 150 ? c.water : c.loss) += s.peak < 150 || (s.peak >= 200 && s.peak <= 650) ? s.lossPct : 0;
         c.net = d.residuePct - 100 + c.water;
         m.conditions << Field{QStringLiteral("atmosphere"), tgaAtmosphereName(d.atmosphere)}

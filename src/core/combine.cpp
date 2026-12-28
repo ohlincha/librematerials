@@ -146,6 +146,8 @@ void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
             if (m->technique == Technique::EDS && !m->amountReason.isEmpty()) c->notes << QStringLiteral("EDS%1: not used for amounts. %2 %3").arg(m->part.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(m->part), m->amountReason, m->amountTodo).trimmed();
             continue;
         }
+        if (o.kind == Observation::TgaAir && o.mass.gain >= 1 && (o.mass.gainMidT < 300 || o.mass.gainMidT > 600))
+            c->notes << QStringLiteral("%1: its mass gain (half done at %2 °C) is outside 300–600 °C, where LiFePO₄ oxidises; it is not counted as LiFePO₄.").arg(o.name()).arg(o.mass.gainMidT, 0, 'f', 0);
         if (o.kind != Observation::Elements && std::isfinite(o.mass.loss) && o.mass.toT < 600)
             c->notes << QStringLiteral("%1 up to %2 °C: too short for amounts (600 °C or more needed); its mass loss is not used.").arg(o.name()).arg(o.mass.toT, 0, 'f', 0);
         obs << o;

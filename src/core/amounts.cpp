@@ -266,7 +266,8 @@ void addRows(const Observation &o, const Basis &b, int method, Problem *p) {
         if (!std::isfinite(y) || !(c.toT >= 600)) return;
         r.y = y / 100, r.s = care * std::hypot(0.003, 0.03 * r.y);
         p->rows << r;
-        if (air && c.gain >= 1) {   // what burns at the same time only lowers the rise
+        // the rise counts as LiFePO4 oxidising only where that happens (300-600 °C, as in tgarules), or another reaction is taken for it
+        if (air && c.gain >= 1 && !(c.gainMidT < 300 || c.gainMidT > 600)) {   // what burns at the same time only lowers the rise
             Row g = row();
             for (int j = 0; j < n; ++j) if (r.a[j] > 0) g.a[j] = r.a[j], g.sa[j] = r.sa[j], g.about = b.u[j].compound;
             if (g.about.isEmpty()) return;
