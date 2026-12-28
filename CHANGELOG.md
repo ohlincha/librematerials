@@ -1,3 +1,24 @@
+# Unreleased
+
+Repairs after a review of 0.2.0:
+
+- Two samples from one file in the same stage give no composition, and the program says why. A file with several samples asks which one belongs to this sample.
+- Every measurement that gives amounts is used, in whatever order the files were added (before, some were left out without a word).
+- A phase that was measured but whose mass the program cannot count gives no composition, instead of the rest being scaled up to 100 %.
+- When no mixture of the compounds can explain a measurement, there is no composition, only the reason.
+- Two crystal forms of one compound are one amount, their sum, not two measurements of the same amount.
+- Analyse again keeps the chosen sample and says which results could not be renewed.
+- An XPS species written as "label (compound)" stands for the compound in the brackets.
+- An XRD limit ("< x") bounds only the crystalline part of a compound that may also be amorphous (carbon), never its whole amount.
+- Listing a compound as expected no longer changes how XPS (surface) and bulk are compared.
+- EDS spectra quantified with different elements give no amounts, and say why; an element not reported is not taken as zero.
+- A TGA mass gain outside 300–600 °C is not counted as LiFePO₄ oxidising; this is said in a note.
+- Where methods contradict each other, mol % widens too and no single value is given.
+- Import: a text export of another technique beside a scan (an EDS export next to an XRD file) is a measurement of its own, not a side file.
+- Raman: every spectrum of a series or map is used; each finding says in how many spectra it shows. Of a map with more than 500 spectra the first 500 are used, and this is said.
+- Project files: a missing number stays missing (an element without a value is left out, not read as 0 at.%; missing water loss stays unknown). "Air" is air whatever its case; a gas other than air or inert gas gives no amounts.
+- A DSC run on its own is rejected with a plain reason: DSC adds no amounts yet; a TGA run does.
+
 # 0.2.0
 
 - One composition from all methods together, with the amounts that depend on a condition ("79 ± 5 if no carbon black").

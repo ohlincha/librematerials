@@ -20,7 +20,7 @@ instrument.
 | XRD | .brml, .raw, .xrdml, .xy … (LibreXRD) | phases found, possible, not found |
 | XPS | fit exports, .xlsx or text (LibreXPS) | compounds that fit; warns of laddering from charging |
 | EDS | AZtec .oip, EMSA text (LibreEDS) | element percentages |
-| Raman, IR | text and vendor exports (LibreRaman, LibreIR) | bands of known compounds |
+| Raman, IR | text and vendor exports (LibreRaman, LibreIR) | bands of known compounds (Raman: in every spectrum of a series or map) |
 | TGA | text exports (LibreThermal) | mass-loss steps |
 | Cycling | Neware .nda, .ndax (LibreCycler) | capacity, coulombic efficiency |
 
