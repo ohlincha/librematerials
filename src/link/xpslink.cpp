@@ -14,6 +14,18 @@
 static void initPrivateSpecies() { Q_INIT_RESOURCE(lmspecies); }   // a static library: register its resources
 
 namespace lm {
+// "label (compound)": the compound in brackets is the key, before the whole name is read as a formula, or
+// "Fe³⁺ (FePO₄)" would become Fe2PO4; "Ca(OH)₂" (no space before the bracket) stays one formula
+QString xpsSpeciesKey(const QString &name) {
+    const QString plain = plainFormula(name).trimmed();
+    const int a = plain.indexOf(QStringLiteral(" (")), b = plain.lastIndexOf(QLatin1Char(')'));
+    if (a > 0 && b == plain.size() - 1) {
+        const QString inner = plain.mid(a + 2, b - a - 2).trimmed();
+        return isFormula(inner) && !inner.contains(QLatin1Char(' ')) ? inner : QString();
+    }
+    return isFormula(plain) ? plain : QString();
+}
+
 namespace {
 
 // The battery materials of this program beside LibreXPS's standards (resources/references/species.json).
@@ -24,16 +36,7 @@ bool loadSpecies(QString *why) {
 
 // LibreXPS's species names as compound keys: "Li₂CO₃" → Li2CO3, "Fe³⁺ (FePO₄)" → FePO4, "PVDF"; empty when the
 // name is no compound (C-C/C-H, "Cu or Cu₂O")
-QString keyOf(const QString &name) {
-    const QString plain = plainFormula(name).trimmed();
-    if (isFormula(plain)) return plain;
-    const int a = plain.indexOf(QLatin1Char('(')), b = plain.lastIndexOf(QLatin1Char(')'));
-    if (a >= 0 && b > a) {
-        const QString inner = plain.mid(a + 1, b - a - 1).trimmed();
-        if (isFormula(inner) && !inner.contains(QLatin1Char(' '))) return inner;
-    }
-    return {};
-}
+QString keyOf(const QString &name) { return xpsSpeciesKey(name); }
 
 Weight weightOf(xps::Level l) {   // Change (fine itself, another total is wrong): the number will move
     return l == xps::Level::Ok ? Weight::Full : l == xps::Level::No ? Weight::NotReportable : Weight::WithCare;

@@ -943,6 +943,10 @@ void testReview() {
     auto feOf = [](const Combined &k) { for (const CompoundAmount &a : k.composition.compounds) if (a.compound == "Fe") return a.wt.v; return double(NAN); };
     const Combined ab = combine({"Al", "Fe"}, 0, "Al 50, Fe 50", {&e1, &e2}), ba = combine({"Al", "Fe"}, 0, "Al 50, Fe 50", {&e2, &e1});
     check(std::abs(feOf(ab) - feOf(ba)) < 0.5 && ab.notes.join(' ').contains("contradict"), "review 2: two EDS, either order: same amounts, the clash told");
+    // 6: an XPS label with its compound in brackets stands for that compound, not for the whole label read as a formula
+    check(xpsSpeciesKey(QString::fromUtf8("Fe³⁺ (FePO₄)")) == "FePO4" && xpsSpeciesKey(QString::fromUtf8("Li₂CO₃")) == "Li2CO3"
+              && xpsSpeciesKey(QString::fromUtf8("Ca(OH)₂")) == "Ca(OH)2" && xpsSpeciesKey(QString::fromUtf8("Co³⁺ (NMC, LiCoO₂)")).isEmpty()
+              && xpsSpeciesKey(QString::fromUtf8("ROCO₂Li (alkyl carbonate)")).isEmpty(), "review 6: XPS species keys");
     // 3: a measured phase whose amount cannot be calculated: no composition closed without it
     const Measurement ag = xrdOf({PhaseShare{"Al", 60, 2, NAN, NAN, NAN, {}, {}}, PhaseShare{"Ag", 40, 2, NAN, NAN, NAN, {}, {}}});
     const Combined withAg = combine({"Al", "Ag"}, 0, "", {&ag});
