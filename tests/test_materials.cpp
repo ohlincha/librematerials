@@ -321,6 +321,12 @@ void testEntered() {
     gone.stale = "file missing", gone.file = "/x/run.txt";
     const Combined stl = combine({"LiFePO4"}, 1, "LiFePO4 93, Na-CMC 7", {&gone});
     check(!row(stl, "Na-CMC").amount.wt.decided && !std::isfinite(row(stl, "Na-CMC").amount.wt.v) && stl.notes.join(" ").contains("run.txt): file missing; its earlier result is not used"), "a stale result enters no amounts, and the notes say so");
+    Measurement eds;   // review: element amounts marked not reportable enter no composition
+    eds.technique = Technique::EDS, eds.weight = Weight::Full, eds.amountWeight = Weight::NotReportable;
+    eds.amounts.resize(2), eds.amounts[0].element = "Fe", eds.amounts[1].element = "Al", eds.amounts[0].at = eds.amounts[1].at = 50;
+    eds.evidence << Evidence{"Al", Seen::Present, {}};
+    const Combined nr = combine({"LiFePO4", "Al"}, 2, {}, {&eds});
+    check(!nr.composition.valid && nr.notes.join(" ").contains("not reportable"), "EDS amounts not reportable: no composition, told");
     const Combined bad = combine({"LiFePO4"}, 1, "LiFePO4 90, Unobtainium 10", {&n2});
     check(bad.notes.join(' ').contains("Unobtainium"), "the unknown name is in the notes");
     const Combined both = combine({"LiFePO4"}, 1, "LiFePO4 96, Na-CMC + SBR 4", {&n2});
