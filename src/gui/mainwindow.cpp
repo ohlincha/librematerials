@@ -68,6 +68,21 @@
 using namespace lm;
 
 namespace {
+// A file (or a folder of XPS exports) that holds several samples: which one is this stage's? Asked, never guessed. Without a
+// window (command line) all are kept, and the amounts say that the stage holds several samples.
+QVector<Measurement> onePart(QWidget *w, QVector<Measurement> got) {
+    QStringList parts;
+    for (const Measurement &m : got) if (!m.part.isEmpty() && !parts.contains(m.part)) parts << m.part;
+    if (parts.size() < 2 || !w->isVisible()) return got;
+    const QString all = QStringLiteral("All of them (no amounts until each is in its own stage)");
+    bool ok = false;
+    const QString p = QInputDialog::getItem(w, QStringLiteral("Several samples"), QStringLiteral("%1 holds %2 samples. Which one is this sample?").arg(QFileInfo(got[0].file).fileName()).arg(parts.size()),
+                                            QStringList(parts) << all, 0, false, &ok);
+    if (!ok || p == all) return got;
+    got.erase(std::remove_if(got.begin(), got.end(), [&](const Measurement &m) { return !m.part.isEmpty() && m.part != p; }), got.end());
+    return got;
+}
+
 
 QString seenText(Seen s) {
     switch (s) {
@@ -539,10 +554,10 @@ void MainWindow::importFolder(const QString &folder) {
             xpsSide[r.path] = r.sidecars;
             continue;
         }
-        for (const Measurement &x : analyseFile(r.path, r.technique, r.sidecars)) c.stages[si].specimens[0].measurements << x;
+        for (const Measurement &x : onePart(this, analyseFile(r.path, r.technique, r.sidecars))) c.stages[si].specimens[0].measurements << x;
     }
     if (!progress.wasCanceled())
-        for (auto it = xps.cbegin(); it != xps.cend(); ++it) c.stages[it.key().first].specimens[0].measurements << analyseXps(it.value(), xpsSide);
+        for (auto it = xps.cbegin(); it != xps.cend(); ++it) c.stages[it.key().first].specimens[0].measurements << onePart(this, analyseXps(it.value(), xpsSide));
     progress.setValue(rows.size());
     if (c.stages.size() == 1 && c.stages[0].name == folderSampleName(folder)) c.stages[0].name = m.name;   // the name typed in the dialog
     m.components << c;
@@ -965,10 +980,10 @@ void MainWindow::addFiles(const QStringList &files) {
         const Technique t = suggestFilingFor(f, parts.mid(std::max(0, int(parts.size()) - 3)).join(QLatin1Char('/'))).technique;
         unknown += t == Technique::Other;
         if (t == Technique::XPS) xps[QFileInfo(f).absolutePath()] << f, given[f] = with;
-        else s.specimens.first().measurements << analyseFile(f, t, with);
+        else s.specimens.first().measurements << onePart(this, analyseFile(f, t, with));
     }
     if (!progress.wasCanceled())
-        for (auto it = xps.cbegin(); it != xps.cend(); ++it) s.specimens.first().measurements << analyseXps(it.value(), given);
+        for (auto it = xps.cbegin(); it != xps.cend(); ++it) s.specimens.first().measurements << onePart(this, analyseXps(it.value(), given));
     progress.setValue(int(mains.size()));
     rebuildChart();
     setView(Table);
