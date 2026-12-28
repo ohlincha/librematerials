@@ -18,6 +18,13 @@ Repairs after a review of 0.2.0:
 - Raman: every spectrum of a series or map is used; each finding says in how many spectra it shows. Of a map with more than 500 spectra the first 500 are used, and this is said.
 - Project files: a missing number stays missing (an element without a value is left out, not read as 0 at.%; missing water loss stays unknown). "Air" is air whatever its case; a gas other than air or inert gas gives no amounts.
 - A DSC run on its own is rejected with a plain reason: DSC adds no amounts yet; a TGA run does.
+- A TGA mass gain in air outside 300–600 °C, or at a temperature not known (projects saved before this version), keeps the whole mass change of that run out of the amounts, since the gain stays in it.
+- A result whose file is missing, unreadable or no longer holds the sample (Analyse again) enters no composition; the notes and both exports say which.
+- EDS element amounts marked as not reportable are not used, and the notes say so.
+- Two exports of the same acquisition (same name with another extension, or the same numbers) count once, not twice with half the uncertainty.
+- Two crystal forms of one compound in the XRD column: a form without an uncertainty counts with 20 % of itself; mol % only when both forms give it.
+- No composition, with the reason, when an EDS element (1 at.% or more) is in none of the compounds, when XRD finds crystals of a compound taken as amorphous (a polymer), or when an expected compound has no usable formula.
+- Project files: a TGA run whose gas is not stated keeps its mass changes; at.% and phase shares below 0 or above 100 are read as missing.
 
 # 0.2.0
 

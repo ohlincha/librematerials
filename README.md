@@ -26,6 +26,14 @@ instrument.
 
 Other files (NMR, SEM pictures, Origin) are kept with the sample but not analysed.
 
+## Known limits
+
+- Two samples named in files of different techniques (EDS "A", XPS "B") are not recognised as two samples: keep each sample's measurements in its own stage. Which compounds are present is judged from all measurements of a stage together.
+- Each method is checked alone for whether the compounds can explain it, by its worst single number (more than 5 σ off). Many numbers that are each a little off do not stop the composition: if the notes or the χ² look odd, check the compound list.
+- Only carbon has a crystalline and an amorphous part. For any other compound that is partly amorphous, XRD's share is taken as its whole amount; if EDS or TGA then disagree, a contradiction is shown.
+- Adding files one by one (not a folder) can still attach a text export of another technique to a scan of the same name as a side file; and if the main scan of a folder cannot be read, its text export of the same name is not used instead. Add such files separately, or as a folder.
+- A project file with impossible values says nothing about them: they are read as missing.
+
 ## Build
 
 LibreMaterials compiles the analysis cores of its sibling programs from their own source trees, so check them
