@@ -327,6 +327,11 @@ void testEntered() {
     eds.evidence << Evidence{"Al", Seen::Present, {}};
     const Combined nr = combine({"LiFePO4", "Al"}, 2, {}, {&eds});
     check(!nr.composition.valid && nr.notes.join(" ").contains("not reportable"), "EDS amounts not reportable: no composition, told");
+    Measurement two;   // two forms of TiO2, one without σ and mol%: their sum has a finite σ, and no mol%
+    two.technique = Technique::XRD, two.weight = two.amountWeight = Weight::Full;
+    two.shares = {PhaseShare{"TiO2", 30, 1, 25, 1, NAN, {}, {}}, PhaseShare{"TiO2", 30, NAN, NAN, NAN, NAN, {}, {}}, PhaseShare{"Al", 40, 1, 50, 1, NAN, {}, {}}};
+    const Combined poly = combine({"TiO2", "Al"}, 2, {}, {&two});
+    check(std::abs(row(poly, "TiO2").xrd.wt - 60) < 1e-9 && std::isfinite(row(poly, "TiO2").xrd.sWt) && std::abs(row(poly, "TiO2").xrd.sWt - std::hypot(1.0, 6.0)) < 1e-9 && !std::isfinite(row(poly, "TiO2").xrd.mol), "two forms: σ never NaN, mol% only when both give it");
     const Combined bad = combine({"LiFePO4"}, 1, "LiFePO4 90, Unobtainium 10", {&n2});
     check(bad.notes.join(' ').contains("Unobtainium"), "the unknown name is in the notes");
     const Combined both = combine({"LiFePO4"}, 1, "LiFePO4 96, Na-CMC + SBR 4", {&n2});

@@ -260,7 +260,11 @@ Combined combine(const QStringList &rows, int expected, const QString &compositi
                 if (!sameCompound(p.compound, r.compound)) continue;
                 if (r.xrd.compound.isEmpty() || (std::isfinite(p.wt) && !std::isfinite(r.xrd.wt))) r.xrd = p;
                 else if (std::isfinite(p.wt) && std::isfinite(r.xrd.wt)) {   // two forms found: the compound is their sum
-                    r.xrd.wt += p.wt, r.xrd.sWt = std::hypot(r.xrd.sWt, p.sWt), r.xrd.mol += p.mol, r.xrd.sMol = std::hypot(r.xrd.sMol, p.sMol);
+                    // a form without its σ counts with 20 % of itself (as in the amounts); mol% only when both forms give it
+                    auto sOf = [](double v, double sv) { return std::isfinite(sv) ? sv : 0.2 * v; };
+                    r.xrd.sWt = std::hypot(sOf(r.xrd.wt, r.xrd.sWt), sOf(p.wt, p.sWt)), r.xrd.wt += p.wt;
+                    if (std::isfinite(r.xrd.mol) && std::isfinite(p.mol)) r.xrd.sMol = std::hypot(sOf(r.xrd.mol, r.xrd.sMol), sOf(p.mol, p.sMol)), r.xrd.mol += p.mol;
+                    else r.xrd.mol = r.xrd.sMol = NAN;
                     if (r.xrd.mark.isEmpty()) r.xrd.mark = p.mark;
                 } else if (!std::isfinite(p.wt) && !std::isfinite(r.xrd.wt)) r.xrd.limit = std::max(r.xrd.limit, p.limit);   // two forms, none found: the weaker limit
             }
