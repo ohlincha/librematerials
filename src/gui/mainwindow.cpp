@@ -867,7 +867,7 @@ void MainWindow::setGas(int row, const QString &gas) {
 void MainWindow::analyseAgain() {   // after new references or a newer version; what was typed stays
     setSampleStructures(m_material.structures);
     if (m_example || m_material.components.isEmpty()) return;
-    int total = 0, done = 0, kept = 0;
+    int total = 0, done = 0, missing = 0, other = 0, unread = 0;
     QHash<QString, QVector<Measurement>> cache;
     for (const Component &c : m_material.components) for (const Stage &s : c.stages) for (const Specimen &sp : s.specimens) total += int(sp.measurements.size());
     QProgressDialog progress(QStringLiteral("Analysing…"), QStringLiteral("Stop"), 0, total, this);
@@ -878,18 +878,18 @@ void MainWindow::analyseAgain() {   // after new references or a newer version; 
             for (Specimen &sp : s.specimens) {
                 for (Measurement &x : sp.measurements) {
                     progress.setValue(done++);
-                    if (progress.wasCanceled() || x.file.isEmpty() || !QFileInfo::exists(x.file) || x.technique == Technique::Other) continue;
+                    if (progress.wasCanceled() || x.file.isEmpty() || x.technique == Technique::Other) continue;
+                    const bool had = !x.evidence.isEmpty() || !x.summary.isEmpty();
+                    if (!QFileInfo::exists(x.file)) { missing += had; continue; }
                     const QString gas = x.mass.typed ? x.mass.atmosphere : QString();
-                    const QString key = gas + x.file + QLatin1Char('\n') + QString::number(int(x.technique));
+                    const QString key = gas + x.file + QLatin1Char('\n') + x.sidecars.join(QLatin1Char('\n')) + QLatin1Char('\n') + QString::number(int(x.technique));
                     if (!cache.contains(key))   // a file with several samples is read once
                         cache[key] = x.technique == Technique::XPS ? analyseXps(QStringList{x.file} + x.sidecars) : analyseFile(x.file, x.technique, x.sidecars, gas);
                     const QVector<Measurement> &got = cache[key];
-                    const Measurement *mine = nullptr;
-                    for (const Measurement &g : got) if (g.part == x.part && (!mine || g.file == x.file)) mine = &g;
-                    if (!mine && got.size() == 1 && x.part.isEmpty()) mine = &got.first();
-                    const bool had = !x.evidence.isEmpty() || !x.summary.isEmpty();
-                    if (!mine || (had && mine->evidence.isEmpty() && mine->summary.isEmpty() && mine->weight != Weight::NotReportable && mine->amountWeight == Weight::NotChecked)) {   // no longer readable: what was there stays
-                        kept += had;
+                    const Measurement *mine = sameSample(got, x);   // the sample chosen on import, never another one
+                    if (!mine) { other += had; continue; }
+                    if (had && mine->evidence.isEmpty() && mine->summary.isEmpty() && mine->weight != Weight::NotReportable && mine->amountWeight == Weight::NotChecked) {   // no longer readable: what was there stays
+                        ++unread;
                         continue;
                     }
                     Measurement g = *mine;
@@ -902,7 +902,11 @@ void MainWindow::analyseAgain() {   // after new references or a newer version; 
     rebuildChart();
     setView(m_pages->currentIndex());
     changed();
-    if (kept) m_status->setText(QStringLiteral("%1 file(s) could not be read again; their earlier results are kept").arg(kept));
+    QStringList why;
+    if (missing) why << QStringLiteral("%1 file(s) missing").arg(missing);
+    if (other) why << QStringLiteral("%1 file(s) no longer hold this sample").arg(other);
+    if (unread) why << QStringLiteral("%1 file(s) not readable").arg(unread);
+    if (!why.isEmpty()) m_status->setText(QStringLiteral("Not analysed again: %1. Their earlier results are kept and still count in the amounts; remove them or find the files.").arg(why.join(QStringLiteral(", "))));
 }
 
 void MainWindow::moveMeasurements(const QVector<int> &rows, int stage) {

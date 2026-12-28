@@ -1,4 +1,5 @@
 // The window: the import list (several files to another sample), then the menus of the table on made-up files.
+#include "gui/analyse.h"
 #include "gui/flowchart.h"
 #include "gui/importdialog.h"
 #include "gui/mainwindow.h"
@@ -9,6 +10,7 @@
 #include <QDir>
 #include <QFile>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
 #include <QSettings>
@@ -120,6 +122,18 @@ int main(int argc, char **argv) {
         compare->setCurrentCell(2, 0), three = panel("batch 3");
     }
     check(one && three, "Compare: the panel follows the sample");
+    {   // analysed again: the sample chosen on import, never another one; a missing file is told
+        lm::Measurement old, a, b;
+        old.part = "A", old.summary = "earlier", a.part = "A", b.part = "B";
+        check(sameSample({b, a}, old) && sameSample({b, a}, old)->part == "A", "again: the sample chosen on import");
+        old.part.clear();
+        check(!sameSample({b}, old), "again: an unnamed result is not replaced by a named sample");
+        QFile::remove(d.filePath("study/batch 1/TGA/run.txt"));
+        for (auto *act : w.findChildren<QAction *>()) if (act->text() == "&Analyse everything again") act->trigger();
+        bool told = false;
+        for (auto *l : w.findChildren<QLabel *>()) told |= l->text().contains("1 file(s) missing");
+        check(told, "again: a missing file is counted and told");
+    }
     std::printf("%d failed\n", failed);
     return failed ? 1 : 0;
 }
