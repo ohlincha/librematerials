@@ -73,7 +73,7 @@ QJsonObject toJson(const Material &m, const QString &projectDir) {
                             sh << QJsonObject{{"compound", p.compound}, {"wt", n(p.wt)}, {"wt_s", n(p.sWt)}, {"mol", n(p.mol)}, {"mol_s", n(p.sMol)}, {"limit", n(p.limit)}, {"note", p.note}, {"mark", p.mark}};
                         if (!sh.isEmpty()) o["phase_amounts"] = sh;
                     }
-                    if (const MassChanges &c = x.mass; !c.atmosphere.isEmpty()) {
+                    if (const MassChanges &c = x.mass; !c.atmosphere.isEmpty() || std::isfinite(c.loss) || std::isfinite(c.net)) {   // a run whose gas is not stated keeps its numbers
                         auto n = [](double v) { return std::isfinite(v) ? QJsonValue(v) : QJsonValue(); };
                         o["mass_changes"] = QJsonObject{{"atmosphere", c.atmosphere}, {"water", n(c.water)}, {"loss", n(c.loss)}, {"net", n(c.net)}, {"gain", n(c.gain)}, {"to_T", n(c.toT)}, {"gas_typed", c.typed}, {"gain_mid_T", n(c.gainMidT)}};
                     }
@@ -153,13 +153,14 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
                     x.amountVerdict = am["verdict"].toString(), x.amountReason = am["reason"].toString(), x.amountTodo = am["todo"].toString();
                     for (const auto &av_ : am["lines"].toArray()) {
                         const QJsonObject av = av_.toObject();
-                        if (!av["at"].isDouble() || !std::isfinite(av["at"].toDouble())) continue;   // missing stays missing, not a measured zero
+                        if (!av["at"].isDouble() || !(av["at"].toDouble() >= 0 && av["at"].toDouble() <= 100)) continue;   // missing (or impossible) stays missing, not a measured zero
                         x.amounts << Amount{av["element"].toString(), av["line"].toString(), av["at"].toDouble(),
                                             fromKey(kWeights, av["weight"].toString(), Weight::NotChecked), av["reason"].toString(), av["mixed"].toBool(true), av["s"].toDouble(NAN)};
                     }
                     for (const auto &p_ : xv["phase_amounts"].toArray()) {
                         const QJsonObject p = p_.toObject();
-                        x.shares << PhaseShare{p["compound"].toString(), p["wt"].toDouble(NAN), p["wt_s"].toDouble(NAN), p["mol"].toDouble(NAN), p["mol_s"].toDouble(NAN), p["limit"].toDouble(NAN), p["note"].toString(), p["mark"].toString()};
+                        auto pct = [&](const char *k) { const double v = p[k].toDouble(NAN); return v >= 0 && v <= 100 ? v : NAN; };   // an impossible share stays missing
+                        x.shares << PhaseShare{p["compound"].toString(), pct("wt"), p["wt_s"].toDouble(NAN), p["mol"].toDouble(NAN), p["mol_s"].toDouble(NAN), p["limit"].toDouble(NAN), p["note"].toString(), p["mark"].toString()};
                     }
                     const QJsonObject mc = xv["mass_changes"].toObject();
                     x.mass = {mc["atmosphere"].toString().trimmed().toLower(), mc["water"].toDouble(NAN), mc["loss"].toDouble(NAN), mc["net"].toDouble(NAN), mc["gain"].toDouble(NAN), mc["to_T"].toDouble(NAN), mc["gas_typed"].toBool(), mc["gain_mid_T"].toDouble(NAN)};

@@ -359,6 +359,9 @@ void testEntered() {
     m.components[0].stages[0].specimens = {Specimen{"a", {}, {}, {none}}};
     back = fromJson(toJson(m, "/data"), "/data");
     check(back.structures == m.structures && back.components[0].stages[0].specimens[0].measurements[0].mass.typed, "own structures and the set gas are kept in the project");
+    m.components[0].stages[0].specimens[0].measurements[0].mass.atmosphere.clear();   // review: a run whose gas is not stated keeps its numbers
+    check(std::abs(fromJson(toJson(m, "/data"), "/data").components[0].stages[0].specimens[0].measurements[0].mass.loss - 4) < 1e-9, "gas not stated: the mass changes are saved");
+    m.components[0].stages[0].specimens[0].measurements[0].mass.atmosphere = "air";
     QJsonObject old = toJson(m, "/data");
     old.remove("structures");
     check(fromJson(old, "/data").structures.isEmpty() && fromJson(old, "/data").name == "s", "an older project opens");
