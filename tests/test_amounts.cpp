@@ -147,6 +147,7 @@ static void known() {
     std::printf("contradiction: %d, LiFePO4 %.0f (%.0f-%.0f) %s\n", int(no.clashes.size()), of(no, "LiFePO4").wt.v, of(no, "LiFePO4").wt.lo2, of(no, "LiFePO4").wt.hi2, qPrintable(no.clashes.value(0).text));
     check(no.clashes.size() == 1 && of(no, "LiFePO4").conflict && of(no, "LiFePO4").wt.lo2 < 52 && of(no, "LiFePO4").wt.hi2 > 86, "a contradiction is named and not averaged");
     // review 11: mol% too (about 15 against 60 mol%): the range covers both, no value
+    check(no.elements.isEmpty(), "a contradiction gives no at.% either (no point estimate of the joint fit)");
     check(!of(no, "LiFePO4").mol.decided && of(no, "LiFePO4").mol.lo2 < 20 && of(no, "LiFePO4").mol.hi2 > 55, "a contradiction widens mol% as well");
     // a glass nobody thought of: the mass gain only allows 60 % of LiFePO4
     Observation gain;
