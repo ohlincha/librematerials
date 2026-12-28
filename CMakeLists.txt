@@ -59,7 +59,7 @@ set_target_properties(librematerials PROPERTIES OUTPUT_NAME LibreMaterials)
 
 enable_testing()
 add_executable(test_materials tests/test_materials.cpp)
-target_link_libraries(test_materials PRIVATE lm_core lm_pack lm_xrd lm_xps lm_ir lm_raman lm_thermal lm_cycle lm_eds)
+target_link_libraries(test_materials PRIVATE lm_core lm_pack lm_xrd lm_xps lm_ir lm_raman lm_thermal lm_cycle lm_eds eds_core)
 target_compile_definitions(test_materials PRIVATE TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" LM_DOCS="${CMAKE_CURRENT_SOURCE_DIR}/docs")
 add_test(NAME materials COMMAND test_materials)
 add_executable(test_xrdlink tests/test_xrdlink.cpp)   # calculated patterns, so it sees LibreXRD's headers

@@ -11,7 +11,9 @@ namespace {
 
 QString pct(double v) { return v <= 0 ? QStringLiteral("0") : QString::number(v, 'f', v < 9.95 ? 1 : 0); }
 
-Measurement summarise(const QString &path, const QString &sample, const QVector<const eds::Spectrum *> &all) {
+}  // namespace
+
+Measurement summariseEds(const QString &path, const QString &sample, const QVector<const eds::Spectrum *> &all) {
     Measurement m;
     m.file = path;
     m.technique = Technique::EDS;
@@ -43,7 +45,13 @@ Measurement summarise(const QString &path, const QString &sample, const QVector<
     }
     double moles = 0;   // at.% among the elements counted, from the mean weight % of all spectra; without a mass here: none
     for (auto it = w.cbegin(); it != w.cend(); ++it) moles += it->sum / quantified / massOfAtoms({{it.key(), 1.0}});
-    if (moles > 0) {
+    QStringList partly;   // quantified in some spectra only: the mean would take "not quantified" as zero
+    for (auto it = w.cbegin(); it != w.cend(); ++it) if (it->n < quantified) partly << it.key();
+    if (!partly.isEmpty()) {
+        m.amountWeight = Weight::NotReportable, m.amountVerdict = QStringLiteral("Not reportable");
+        m.amountReason = QStringLiteral("The spectra were quantified with different elements (%1 not in all of them), so their percentages cannot be averaged.").arg(partly.join(QStringLiteral(", ")));
+        m.amountTodo = QStringLiteral("Quantify every spectrum with the same elements, or open the spectra one by one.");
+    } else if (moles > 0) {
         m.amountWeight = Weight::WithCare, m.amountVerdict = QStringLiteral("Not checked");
         for (auto it = w.cbegin(); it != w.cend(); ++it) {
             const double at = 100 * it->sum / quantified / massOfAtoms({{it.key(), 1.0}}) / moles;
@@ -80,15 +88,13 @@ Measurement summarise(const QString &path, const QString &sample, const QVector<
     return m;
 }
 
-}  // namespace
-
 bool isEmsaFile(const QString &path) { return eds::looksLikeEmsa(path); }
 
 QVector<Measurement> measureEds(const QString &path, QString *error) {
     QVector<Measurement> out;
     if (eds::looksLikeEmsa(path)) {
         eds::Spectrum s;
-        if (eds::readEmsa(path, &s, error)) out << summarise(path, {}, {&s});
+        if (eds::readEmsa(path, &s, error)) out << summariseEds(path, {}, {&s});
         return out;
     }
     QVector<eds::Spectrum> v;
@@ -99,7 +105,7 @@ QVector<Measurement> measureEds(const QString &path, QString *error) {
     for (const QString &name : samples) {
         QVector<const eds::Spectrum *> in;
         for (const auto &s : v) if (sampleOf(s) == name) in << &s;
-        out << summarise(path, name, in);
+        out << summariseEds(path, name, in);
     }
     return out;
 }

@@ -17,6 +17,8 @@
 #include "core/project.h"
 #include "core/samplemodel.h"
 #include "core/tgarules.h"
+#include "core/aztec.h"
+#include "link/edslink.h"
 #include "link/irlink.h"
 #include "link/ramanlink.h"
 #include "link/thermallink.h"
@@ -956,6 +958,20 @@ void testReview() {
         auto lif = [](const Combined &k) { for (const CompoundAmount &a : k.composition.compounds) if (a.compound == "LiF") return a.wt.hi2; return double(NAN); };
         const Combined plain = combine({"Al", "LiF"}, 0, "", {&al, &xps}), wanted = combine({"Al", "LiF"}, 0, "Al 90, LiF 10", {&al, &xps});
         check(lif(plain) < 6 && std::abs(lif(plain) - lif(wanted)) < 0.5, "review 8: an expected compound seen only by XPS is still a surface layer");
+    }
+    // 9: EDS spectra quantified with different elements are not averaged (the missing element is no zero)
+    {
+        eds::Spectrum s1, s2;
+        s1.name = "Spectrum 1", s2.name = "Spectrum 2";
+        eds::QuantRow fe, al50, al100;
+        fe.element = "Fe", fe.weight = 50, al50.element = "Al", al50.weight = 50, al100.element = "Al", al100.weight = 100;
+        s1.quant = {fe, al50}, s2.quant = {al100};
+        const Measurement mixed = summariseEds("/x/a.oip", "A", {&s1, &s2});
+        check(mixed.amounts.isEmpty() && mixed.amountReason.contains("different elements") && mixed.amountReason.contains("Fe"), "review 9: EDS of different element sets: no amounts, why");
+        const Combined k = combine({"Al", "Fe"}, 0, "", {&mixed});
+        check(!k.composition.valid && k.notes.join(' ').contains("not used for amounts"), "review 9: the composition says the EDS was left out");
+        s2.quant = {fe, al50};
+        check(!summariseEds("/x/a.oip", "A", {&s1, &s2}).amounts.isEmpty(), "review 9: same elements: amounts");
     }
     // 3: a measured phase whose amount cannot be calculated: no composition closed without it
     const Measurement ag = xrdOf({PhaseShare{"Al", 60, 2, NAN, NAN, NAN, {}, {}}, PhaseShare{"Ag", 40, 2, NAN, NAN, NAN, {}, {}}});

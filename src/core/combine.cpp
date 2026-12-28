@@ -141,8 +141,11 @@ void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
         o.technique = m->technique, o.care = m->weight == Weight::WithCare;
         if (m->weight == Weight::NotReportable) continue;
         if (m->technique == Technique::TGA && !m->mass.atmosphere.isEmpty()) o.kind = m->mass.atmosphere == QLatin1String("air") ? Observation::TgaAir : Observation::TgaInert, o.mass = m->mass;
-        else if (m->technique == Technique::EDS && !m->amounts.isEmpty()) o.kind = Observation::Elements, o.elements = m->amounts;
-        else continue;
+        else if (m->technique == Technique::EDS && !m->amounts.isEmpty()) o.kind = Observation::Elements, o.elements = m->amounts, o.care |= m->amountWeight == Weight::WithCare;
+        else {
+            if (m->technique == Technique::EDS && !m->amountReason.isEmpty()) c->notes << QStringLiteral("EDS%1: not used for amounts. %2 %3").arg(m->part.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(m->part), m->amountReason, m->amountTodo).trimmed();
+            continue;
+        }
         if (o.kind != Observation::Elements && std::isfinite(o.mass.loss) && o.mass.toT < 600)
             c->notes << QStringLiteral("%1 up to %2 °C: too short for amounts (600 °C or more needed); its mass loss is not used.").arg(o.name()).arg(o.mass.toT, 0, 'f', 0);
         obs << o;
