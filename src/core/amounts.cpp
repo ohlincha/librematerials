@@ -470,10 +470,14 @@ Composition solveComposition(const QVector<Unknown> &unknowns, const QVector<Obs
                 if ((clash[q].first == k || clash[q].second == k) && std::abs(w.v - a.wt.v) > std::max(1.0, w.s())) {
                     a.conflict = true;   // what the methods say without this one
                     a.wt.lo2 = std::min(a.wt.lo2, w.lo2), a.wt.hi2 = std::max(a.wt.hi2, w.hi2), a.wt.lo1 = std::min(a.wt.lo1, w.lo1), a.wt.hi1 = std::max(a.wt.hi1, w.hi1);
+                    if (!unseen) {   // mol% the same way: each method's answer is inside the range
+                        const Range wm = profile(p, z, chi, mol);
+                        a.mol.lo2 = std::min(a.mol.lo2, wm.lo2), a.mol.hi2 = std::max(a.mol.hi2, wm.hi2), a.mol.lo1 = std::min(a.mol.lo1, wm.lo1), a.mol.hi1 = std::max(a.mol.hi1, wm.hi1);
+                    }
                 }
         }
         if (a.from.isEmpty()) a.from = any;
-        if (a.conflict) a.wt.decided = false;
+        if (a.conflict) a.wt.decided = a.mol.decided = false;
         if (!a.wt.decided && !a.conflict) onCondition(in, &a);
         return a;
     };

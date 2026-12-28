@@ -394,7 +394,8 @@ QJsonObject combinedObject(const Combined &c) {
             o["xrd"] = QJsonObject{{"wt", num(r.xrd.wt)}, {"wt_sigma", num(r.xrd.sWt)}, {"mol", num(r.xrd.mol)}, {"mol_sigma", num(r.xrd.sMol)}, {"below_wt", num(r.xrd.limit)}, {"note", r.xrd.note}, {"rough", r.xrd.mark}};
         if (!r.amount.compound.isEmpty()) {
             const CompoundAmount &a = r.amount;
-            o["amount"] = QJsonObject{{"wt", num(a.wt.v)}, {"wt_sigma", num(a.wt.s())}, {"wt_low", num(a.wt.lo2)}, {"wt_high", num(a.wt.hi2)}, {"mol", num(a.mol.v)}, {"mol_low", num(a.mol.lo2)}, {"mol_high", num(a.mol.hi2)},
+            // methods that contradict each other: no joint value, only the range that covers each of them
+            o["amount"] = QJsonObject{{"wt", a.conflict ? QJsonValue() : num(a.wt.v)}, {"wt_sigma", a.conflict ? QJsonValue() : num(a.wt.s())}, {"wt_low", num(a.wt.lo2)}, {"wt_high", num(a.wt.hi2)}, {"mol", a.conflict ? QJsonValue() : num(a.mol.v)}, {"mol_low", num(a.mol.lo2)}, {"mol_high", num(a.mol.hi2)},
                                       {"decided", a.wt.decided}, {"only_if_nothing_else", a.bySum}, {"contradiction", a.conflict}, {"from", QJsonArray::fromStringList(a.from)}, {"text", r.amountText}};
         }
         comp << o;
