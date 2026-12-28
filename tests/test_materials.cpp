@@ -948,6 +948,14 @@ void testReview() {
     const Measurement lx = xrdOf({PhaseShare{"Al", 60, 2, NAN, NAN, NAN, {}, {}}, PhaseShare{"LixFePO4", 40, 2, NAN, NAN, NAN, {}, {}}});
     const Combined noLx = combine({"Al"}, 0, "", {&lx});
     check(!noLx.composition.valid && noLx.composition.why.contains("LixFePO4") && noLx.notes.join(' ').contains("cannot be calculated"), "review 3: a phase without a mass: no composition, why told");
+    // 4: a run that no mixture of the compounds can explain: no composition, and no verdict against the expected amounts
+    Measurement lost;
+    lost.technique = Technique::TGA, lost.weight = lost.amountWeight = Weight::Full;
+    lost.mass.atmosphere = "inert", lost.mass.loss = 10, lost.mass.net = -10, lost.mass.toT = 900;
+    const Combined bad = combine({"Al"}, 0, "Al 100", {&lost});
+    bool verdict = false;
+    for (const CompoundRow &r : bad.compounds) verdict |= r.amountText.contains("as expected");
+    check(!bad.composition.valid && bad.composition.why.contains("cannot be explained") && !verdict, "review 4: an impossible fit: no composition, why told");
 }
 
 int main(int argc, char **argv) {

@@ -356,6 +356,20 @@ Composition solveComposition(const QVector<Unknown> &unknowns, const QVector<Obs
     QVector<Observation> obs;
     for (const Observation &o : all) if (const Problem p = build(b, {o}, false); std::any_of(p.rows.cbegin(), p.rows.cend(), [](const Row &r) { return r.method >= 0; })) obs << o;
     if (b.u.isEmpty() || obs.isEmpty()) return c;
+    // a method that no mixture of these compounds can explain, even alone and with a part that nothing sees: no amounts
+    for (int k = 0; k < obs.size(); ++k) {
+        const Problem p = build(b, obs, true, -1, k);
+        Vec y;
+        solve(p, &y);
+        double worst = 0;
+        QString about;
+        for (const Row &r : p.rows) if (r.method < 0) continue; else if (const double z = std::abs(missing(r, y, p.n) / sigmaOf(r, y, p.n)); z > worst) worst = z, about = r.about;
+        if (worst <= 5) continue;
+        c.why = QStringLiteral("No amounts: %1 cannot be explained by the compounds of this sample (off by %3 σ, about %2). A compound may be missing from the list, "
+                               "or the measurement may be faulty. Add the missing compound to the expected composition, or check or remove the %1 measurement.")
+                    .arg(obs[k].name(), about.isEmpty() ? QStringLiteral("the mass change") : prettyFormula(about), QString::number(worst, 'f', 0));
+        return c;
+    }
     c.valid = true;
     Vec xa, xb;
     const Problem closed = build(b, obs, false), open = build(b, obs, true);
