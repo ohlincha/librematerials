@@ -158,7 +158,7 @@ void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
         if (isCarbon(r.compound)) {
             if (bulk) u << Unknown{r.compound, QStringLiteral("graphite"), true, false, true};
             u << Unknown{r.compound, QStringLiteral("carbon black"), false, false, a == Answer::Present && !bulk};
-        } else u << Unknown{r.compound, prettyFormula(r.compound), !isPolymer(r.compound), onlyXps && !bulk && !wanted && !isPolymer(r.compound), bulk || a == Answer::Present};
+        } else u << Unknown{r.compound, prettyFormula(r.compound), !isPolymer(r.compound), onlyXps && !bulk && !isPolymer(r.compound), bulk || a == Answer::Present};
     }
     c->composition = solveComposition(u, obs);
     // "100.0 if nothing else is there" is true by definition: no amount

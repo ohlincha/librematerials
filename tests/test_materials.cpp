@@ -947,6 +947,16 @@ void testReview() {
     check(xpsSpeciesKey(QString::fromUtf8("Fe³⁺ (FePO₄)")) == "FePO4" && xpsSpeciesKey(QString::fromUtf8("Li₂CO₃")) == "Li2CO3"
               && xpsSpeciesKey(QString::fromUtf8("Ca(OH)₂")) == "Ca(OH)2" && xpsSpeciesKey(QString::fromUtf8("Co³⁺ (NMC, LiCoO₂)")).isEmpty()
               && xpsSpeciesKey(QString::fromUtf8("ROCO₂Li (alkyl carbonate)")).isEmpty(), "review 6: XPS species keys");
+    // 8: what is expected does not change how XPS is read: shown only by XPS, it is a surface layer either way
+    {
+        Measurement xps;
+        xps.technique = Technique::XPS, xps.weight = xps.amountWeight = Weight::Full;
+        xps.evidence << Evidence{"LiF", Seen::Present, {}};
+        const Measurement al = xrdOf({PhaseShare{"Al", 100, 1, NAN, NAN, NAN, {}, {}}});
+        auto lif = [](const Combined &k) { for (const CompoundAmount &a : k.composition.compounds) if (a.compound == "LiF") return a.wt.hi2; return double(NAN); };
+        const Combined plain = combine({"Al", "LiF"}, 0, "", {&al, &xps}), wanted = combine({"Al", "LiF"}, 0, "Al 90, LiF 10", {&al, &xps});
+        check(lif(plain) < 6 && std::abs(lif(plain) - lif(wanted)) < 0.5, "review 8: an expected compound seen only by XPS is still a surface layer");
+    }
     // 3: a measured phase whose amount cannot be calculated: no composition closed without it
     const Measurement ag = xrdOf({PhaseShare{"Al", 60, 2, NAN, NAN, NAN, {}, {}}, PhaseShare{"Ag", 40, 2, NAN, NAN, NAN, {}, {}}});
     const Combined withAg = combine({"Al", "Ag"}, 0, "", {&ag});
