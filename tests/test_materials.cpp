@@ -939,6 +939,15 @@ void testReview() {
     auto feOf = [](const Combined &k) { for (const CompoundAmount &a : k.composition.compounds) if (a.compound == "Fe") return a.wt.v; return double(NAN); };
     const Combined ab = combine({"Al", "Fe"}, 0, "Al 50, Fe 50", {&e1, &e2}), ba = combine({"Al", "Fe"}, 0, "Al 50, Fe 50", {&e2, &e1});
     check(std::abs(feOf(ab) - feOf(ba)) < 0.5 && ab.notes.join(' ').contains("contradict"), "review 2: two EDS, either order: same amounts, the clash told");
+    // 3: a measured phase whose amount cannot be calculated: no composition closed without it
+    const Measurement ag = xrdOf({PhaseShare{"Al", 60, 2, NAN, NAN, NAN, {}, {}}, PhaseShare{"Ag", 40, 2, NAN, NAN, NAN, {}, {}}});
+    const Combined withAg = combine({"Al", "Ag"}, 0, "", {&ag});
+    double agWt = NAN;
+    for (const CompoundAmount &a : withAg.composition.compounds) if (a.compound == "Ag") agWt = a.wt.v;
+    check(withAg.composition.valid && std::abs(agWt - 40) < 2, "review 3: Ag has a mass: 40 wt% as measured");
+    const Measurement lx = xrdOf({PhaseShare{"Al", 60, 2, NAN, NAN, NAN, {}, {}}, PhaseShare{"LixFePO4", 40, 2, NAN, NAN, NAN, {}, {}}});
+    const Combined noLx = combine({"Al"}, 0, "", {&lx});
+    check(!noLx.composition.valid && noLx.composition.why.contains("LixFePO4") && noLx.notes.join(' ').contains("cannot be calculated"), "review 3: a phase without a mass: no composition, why told");
 }
 
 int main(int argc, char **argv) {

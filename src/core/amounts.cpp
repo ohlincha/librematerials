@@ -340,6 +340,19 @@ Composition solveComposition(const QVector<Unknown> &unknowns, const QVector<Obs
     Composition c;
     Basis b;
     for (const Unknown &u : unknowns) if (const auto n = atomsOf(u.compound); massOfAtoms(n) > 0) b.u << u, b.n << n, b.m << massOfAtoms(n);
+    // a measured compound whose mass cannot be calculated would vanish and the rest be closed to 100 %: no amounts then
+    QStringList lost;
+    auto inBasis = [&](const QString &k) { return std::any_of(b.u.cbegin(), b.u.cend(), [&](const Unknown &u) { return sameCompound(u.compound, k); }); };
+    for (const Unknown &u : unknowns) if (u.shown && !inBasis(u.compound) && !lost.contains(u.name)) lost << u.name;
+    for (const Observation &o : all)
+        if (o.kind == Observation::Xrd)
+            for (const PhaseShare &x : o.shares) if (x.wt > 0 && !inBasis(x.compound) && !lost.contains(prettyFormula(x.compound))) lost << prettyFormula(x.compound);
+    if (!lost.isEmpty()) {
+        c.why = QStringLiteral("No amounts: %1 %2 measured, but %3 amount cannot be calculated here (no formula with known elements, or not among the compounds of this sample). "
+                               "Enter it as a formula with fixed numbers (LiFePO4, not LixFePO4) or name it in the expected composition; then the amounts are calculated.")
+                    .arg(lost.join(QStringLiteral(", ")), lost.size() > 1 ? QStringLiteral("are") : QStringLiteral("is"), lost.size() > 1 ? QStringLiteral("their") : QStringLiteral("its"));
+        return c;
+    }
     QVector<Observation> obs;
     for (const Observation &o : all) if (const Problem p = build(b, {o}, false); std::any_of(p.rows.cbegin(), p.rows.cend(), [](const Row &r) { return r.method >= 0; })) obs << o;
     if (b.u.isEmpty() || obs.isEmpty()) return c;
