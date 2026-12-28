@@ -261,7 +261,7 @@ void addRows(const Observation &o, const Basis &b, int method, Problem *p) {
             r.a[j] = f, r.sa[j] = sf;
             if (std::abs(f) > most) most = std::abs(f), r.about = u.compound;
         }
-        if (std::any_of(w.a.cbegin(), w.a.cend(), [](double v) { return v > 0; })) w.y = c.water / 100, w.s = 0.003, w.about = QStringLiteral("H2O"), p->rows << w;
+        if (std::isfinite(c.water) && std::any_of(w.a.cbegin(), w.a.cend(), [](double v) { return v > 0; })) w.y = c.water / 100, w.s = 0.003, w.about = QStringLiteral("H2O"), p->rows << w;
         const double y = air ? c.net : c.loss;
         if (!std::isfinite(y) || !(c.toT >= 600)) return;
         r.y = y / 100, r.s = care * std::hypot(0.003, 0.03 * r.y);

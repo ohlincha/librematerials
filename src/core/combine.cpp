@@ -140,7 +140,7 @@ void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
         Observation o;
         o.technique = m->technique, o.care = m->weight == Weight::WithCare;
         if (m->weight == Weight::NotReportable) continue;
-        if (m->technique == Technique::TGA && !m->mass.atmosphere.isEmpty()) o.kind = m->mass.atmosphere == QLatin1String("air") ? Observation::TgaAir : Observation::TgaInert, o.mass = m->mass;
+        if (m->technique == Technique::TGA && (m->mass.atmosphere == QLatin1String("air") || m->mass.atmosphere == QLatin1String("inert"))) o.kind = m->mass.atmosphere == QLatin1String("air") ? Observation::TgaAir : Observation::TgaInert, o.mass = m->mass;   // another gas: no amounts
         else if (m->technique == Technique::EDS && !m->amounts.isEmpty()) o.kind = Observation::Elements, o.elements = m->amounts, o.care |= m->amountWeight == Weight::WithCare;
         else {
             if (m->technique == Technique::EDS && !m->amountReason.isEmpty()) c->notes << QStringLiteral("EDS%1: not used for amounts. %2 %3").arg(m->part.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(m->part), m->amountReason, m->amountTodo).trimmed();
