@@ -246,7 +246,10 @@ Combined combine(const QStringList &rows, int expected, const QString &compositi
             for (const PhaseShare &p : xrd->shares) {
                 if (!sameCompound(p.compound, r.compound)) continue;
                 if (r.xrd.compound.isEmpty() || (std::isfinite(p.wt) && !std::isfinite(r.xrd.wt))) r.xrd = p;
-                else if (!std::isfinite(p.wt) && !std::isfinite(r.xrd.wt)) r.xrd.limit = std::max(r.xrd.limit, p.limit);   // two forms, none found: the weaker limit
+                else if (std::isfinite(p.wt) && std::isfinite(r.xrd.wt)) {   // two forms found: the compound is their sum
+                    r.xrd.wt += p.wt, r.xrd.sWt = std::hypot(r.xrd.sWt, p.sWt), r.xrd.mol += p.mol, r.xrd.sMol = std::hypot(r.xrd.sMol, p.sMol);
+                    if (r.xrd.mark.isEmpty()) r.xrd.mark = p.mark;
+                } else if (!std::isfinite(p.wt) && !std::isfinite(r.xrd.wt)) r.xrd.limit = std::max(r.xrd.limit, p.limit);   // two forms, none found: the weaker limit
             }
         r.conclusion = conclude(r.compound, ms);
         const Conclusion &k = r.conclusion;

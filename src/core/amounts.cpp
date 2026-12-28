@@ -201,7 +201,14 @@ void addRows(const Observation &o, const Basis &b, int method, Problem *p) {
         auto find = [&](const QString &c) { for (int j = 0; j < n; ++j) if (b.u[j].crystalline && sameCompound(b.u[j].compound, c)) return j; return -1; };
         Vec share, s;
         QVector<PhaseShare> in;
-        for (const PhaseShare &x : o.shares) if (x.wt > 0 && find(x.compound) >= 0) in << x, share << x.wt / 100, s << (std::isfinite(x.sWt) ? x.sWt : 0.2 * x.wt) / 100;
+        for (const PhaseShare &x : o.shares) {   // two forms of one compound (anatase and rutile): one amount, their sum
+            if (!(x.wt > 0) || find(x.compound) < 0) continue;
+            const double sx = (std::isfinite(x.sWt) ? x.sWt : 0.2 * x.wt) / 100;
+            int i = 0;
+            while (i < in.size() && !sameCompound(in[i].compound, x.compound)) ++i;
+            if (i == in.size()) in << x, share << x.wt / 100, s << sx;
+            else share[i] += x.wt / 100, s[i] = std::hypot(s[i], sx);
+        }
         const Vec e = freeErrors(share, s);
         const int k = in.isEmpty() ? -1 : p->scales++;
         for (int i = 0; i < in.size(); ++i) {
@@ -213,7 +220,8 @@ void addRows(const Observation &o, const Basis &b, int method, Problem *p) {
             p->rows << r;
         }
         for (const PhaseShare &x : o.shares)
-            if (const int j = find(x.compound); j >= 0 && x.limit > 0 && !(x.wt > 0) && k >= 0) {
+            if (const int j = find(x.compound); j >= 0 && x.limit > 0 && !(x.wt > 0) && k >= 0
+                && std::none_of(in.cbegin(), in.cend(), [&](const PhaseShare &f) { return sameCompound(f.compound, x.compound); })) {   // another form was found
                 Row r = row();
                 r.a[j] = 1, r.scale = k, r.sk = x.limit / 200, r.about = x.compound;
                 p->rows << r;

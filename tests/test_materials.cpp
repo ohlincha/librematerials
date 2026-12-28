@@ -956,6 +956,14 @@ void testReview() {
     bool verdict = false;
     for (const CompoundRow &r : bad.compounds) verdict |= r.amountText.contains("as expected");
     check(!bad.composition.valid && bad.composition.why.contains("cannot be explained") && !verdict, "review 4: an impossible fit: no composition, why told");
+    // 5: two forms of one compound are one amount, their sum; a form not found does not hold the found one at zero
+    const Measurement ti = xrdOf({PhaseShare{"TiO2", 30, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"TiO2", 30, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"Al", 40, 1, NAN, NAN, NAN, {}, {}},
+                                  PhaseShare{"TiO2", NAN, NAN, NAN, NAN, 1, {}, {}}});
+    const Combined poly = combine({"TiO2", "Al"}, 0, "", {&ti});
+    double tiWt = NAN, tiTable = NAN;
+    for (const CompoundAmount &a : poly.composition.compounds) if (a.compound == "TiO2") tiWt = a.wt.v;
+    for (const CompoundRow &r : poly.compounds) if (r.compound == "TiO2") tiTable = r.xrd.wt;
+    check(std::abs(tiWt - 60) < 2 && std::abs(tiTable - 60) < 0.01, "review 5: anatase + rutile: 60 wt% TiO2 in the amounts and the XRD column");
 }
 
 int main(int argc, char **argv) {
