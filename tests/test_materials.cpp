@@ -914,6 +914,28 @@ void testOldFile() {
 }
 }  // namespace
 
+// regressions of the 0.2.0 review: made-up measurements, standard compounds
+static Measurement edsOf(const QString &part, double fe, double al) {
+    Measurement m;
+    m.technique = Technique::EDS, m.weight = m.amountWeight = Weight::Full, m.part = part, m.file = "/x/project.oip";
+    m.amounts << Amount{"Fe", {}, fe, Weight::Full, {}, false, NAN} << Amount{"Al", {}, al, Weight::Full, {}, false, NAN};
+    m.evidence << Evidence{"Al", Seen::Present, {}};
+    return m;
+}
+static Measurement xrdOf(const QVector<PhaseShare> &shares) {
+    Measurement m;
+    m.technique = Technique::XRD, m.weight = m.amountWeight = Weight::Full, m.amountVerdict = "Can be reported";
+    for (const PhaseShare &p : shares) m.evidence << Evidence{p.compound, std::isfinite(p.wt) ? Seen::Present : Seen::Absent, {}}, m.shares << p;
+    return m;
+}
+void testReview() {
+    // 1: one AZtec project with two samples in one stage gives no composition, and says why
+    const Measurement a = edsOf("A", 50, 50), b = edsOf("B", 5, 95), x = xrdOf({PhaseShare{"Al", 100, 1, NAN, NAN, NAN, {}, {}}});
+    const Combined two = combine({"Al", "Fe"}, 0, "", {&x, &a, &b});
+    check(!two.composition.valid && two.composition.why.contains("2 samples") && two.notes.join(' ').contains("2 samples"), "review 1: two samples of one file: no composition, why told");
+    check(combinedText(two).contains("none") && combinedObject(two).value("all_methods_why").toString().contains("samples"), "review 1: text and JSON say why");
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     testModel();
@@ -933,6 +955,7 @@ int main(int argc, char **argv) {
     testXpsAnswers();
     testCombine();
     testOldFile();
+    testReview();
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

@@ -48,6 +48,7 @@ struct ElementTotal { QString element; Range at; };                            /
 struct Clash { QString a, b, compound, text; };
 struct Composition {
     bool valid = false;        // some method gives amounts
+    QString why;               // not valid although measurements give amounts: why, in plain words, and what to do
     QVector<CompoundAmount> compounds;   // one per compound (carbon: both forms together)
     QVector<CompoundAmount> forms;       // graphite and amorphous carbon, when both are considered
     QVector<Together> together;

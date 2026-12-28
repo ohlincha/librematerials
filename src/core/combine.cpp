@@ -273,7 +273,20 @@ Combined combine(const QStringList &rows, int expected, const QString &compositi
         c.compounds << r;
     }
 
-    composeAmounts(&c, ms, xrd);
+    // measurements of two samples (one file that holds several) never enter one composition: the user says which is which
+    QString samples;
+    for (Technique t : {Technique::XRD, Technique::XPS, Technique::EDS, Technique::TGA, Technique::Raman, Technique::IR}) {
+        QStringList p;
+        for (const Measurement *m : ms) if (m->technique == t && !m->part.isEmpty() && !p.contains(m->part)) p << m->part;
+        if (p.size() > 1 && samples.isEmpty()) samples = QStringLiteral("%1 of %2 samples (%3)").arg(techniqueName(t)).arg(p.size()).arg(p.join(QStringLiteral(", ")));
+    }
+    if (!samples.isEmpty()) {
+        c.composition.why = QStringLiteral("No amounts: this stage holds %1. Remove the measurements of the other samples, or move each to its own stage; then the amounts are calculated.").arg(samples);
+        c.notes << c.composition.why;
+    } else {
+        composeAmounts(&c, ms, xrd);
+        if (!c.composition.valid && !c.composition.why.isEmpty()) c.notes.prepend(c.composition.why);
+    }
     QStringList told;
     for (const Part &p : parts) if (!p.group.isEmpty() && !told.contains(p.group)) told << p.group, c.notes << QStringLiteral("Expected: %1, %2 wt%%3.").arg(p.group).arg(p.groupWt, 0, 'f', 1).arg(p.group.contains(QLatin1String(" or ")) ? QString() : QStringLiteral(" together"));
 
@@ -373,7 +386,7 @@ QJsonObject combinedObject(const Combined &c) {
         el << QJsonObject{{"element", r.element}, {"expected_at", num(r.expected)}, {"xrd_at", num(r.xrd)}, {"xrd_sigma", num(r.sXrd)}, {"xps_at", num(r.xps)}, {"xps_sigma", num(r.sXps)}, {"text", r.text}};
     QJsonArray at;
     for (const ElementTotal &e : c.composition.elements) at << QJsonObject{{"element", e.element}, {"at", num(e.at.v)}, {"low", num(e.at.lo2)}, {"high", num(e.at.hi2)}, {"decided", e.at.decided}};
-    return {{"format", "librematerials-combined 1"}, {"all_methods_at", at}, {"all_methods_notes", QJsonArray::fromStringList(c.notes)}, {"all_methods_basis", "whole sample; low and high: 2 sigma; at.% without H"}, {"compounds", comp}, {"elements", el}, {"cannot_see", QJsonArray::fromStringList(c.cannotSee)},
+    return {{"format", "librematerials-combined 1"}, {"all_methods_at", at}, {"all_methods_notes", QJsonArray::fromStringList(c.notes)}, {"all_methods_basis", "whole sample; low and high: 2 sigma; at.% without H"}, {"all_methods_valid", c.composition.valid}, {"all_methods_why", c.composition.why}, {"all_methods_chi2", num(c.composition.chi2)}, {"compounds", comp}, {"elements", el}, {"cannot_see", QJsonArray::fromStringList(c.cannotSee)},
             {"elements_basis", "at.% without H; XRD: crystalline part of the bulk; XPS: top 5-10 nm"},
             {"xrd_amounts", QJsonObject{{"verdict", c.xrdVerdict}, {"reason", c.xrdReason}}}, {"xps_amounts", QJsonObject{{"verdict", c.xpsVerdict}, {"reason", c.xpsReason}, {"sigma", c.xpsSigma}}}};
 }
@@ -389,6 +402,8 @@ QString combinedText(const Combined &c) {
         for (const ElementTotal &e : c.composition.elements) at << e.element + QLatin1Char(' ') + rangeCell(e.at);
         if (!at.isEmpty()) t += QStringLiteral("At.% without H: ") + at.join(QStringLiteral(", ")) + QLatin1Char('\n');
         t += QLatin1Char('\n');
+    } else if (!c.composition.why.isEmpty()) {
+        t = QStringLiteral("AMOUNTS, whole sample: none. %1\n\n").arg(c.composition.why);
     }
     t += QStringLiteral("COMPOUNDS\n");
     for (const CompoundRow &r : c.compounds) {
