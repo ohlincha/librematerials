@@ -264,10 +264,13 @@ void addRows(const Observation &o, const Basis &b, int method, Problem *p) {
         if (std::isfinite(c.water) && std::any_of(w.a.cbegin(), w.a.cend(), [](double v) { return v > 0; })) w.y = c.water / 100, w.s = 0.003, w.about = QStringLiteral("H2O"), p->rows << w;
         const double y = air ? c.net : c.loss;
         if (!std::isfinite(y) || !(c.toT >= 600)) return;
+        // a rise elsewhere (or where it is not known: files before 0.2.1) stays in the net change: that change cannot be used
+        const bool gainHere = c.gainMidT >= 300 && c.gainMidT <= 600;
+        if (air && c.gain >= 1 && !gainHere) return;
         r.y = y / 100, r.s = care * std::hypot(0.003, 0.03 * r.y);
         p->rows << r;
         // the rise counts as LiFePO4 oxidising only where that happens (300-600 °C, as in tgarules), or another reaction is taken for it
-        if (air && c.gain >= 1 && !(c.gainMidT < 300 || c.gainMidT > 600)) {   // what burns at the same time only lowers the rise
+        if (air && c.gain >= 1 && gainHere) {   // what burns at the same time only lowers the rise
             Row g = row();
             for (int j = 0; j < n; ++j) if (r.a[j] > 0) g.a[j] = r.a[j], g.sa[j] = r.sa[j], g.about = b.u[j].compound;
             if (g.about.isEmpty()) return;

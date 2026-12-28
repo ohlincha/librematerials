@@ -61,7 +61,7 @@ static Observation tgaOf(const Sample &s, std::mt19937 &rng, bool air, double to
         loss += uniform(rng, -0.1, 0.1) * loss + (carbon ? uniform(rng, 0, 0.008) : 0), net += uniform(rng, -0.005, 0.005);
     }
     o.mass.toT = toT;
-    if (air) o.mass.net = noisy(net), o.mass.gain = std::max(0.0, 100 * up * std::uniform_real_distribution<double>(0.3, 1)(rng) + 0.2 * N(rng));
+    if (air) o.mass.gainMidT = 450, o.mass.net = noisy(net), o.mass.gain = std::max(0.0, 100 * up * std::uniform_real_distribution<double>(0.3, 1)(rng) + 0.2 * N(rng));
     else o.mass.loss = std::max(0.0, noisy(loss));
     return o;
 }
@@ -150,16 +150,19 @@ static void known() {
     check(!of(no, "LiFePO4").mol.decided && of(no, "LiFePO4").mol.lo2 < 20 && of(no, "LiFePO4").mol.hi2 > 55, "a contradiction widens mol% as well");
     // a glass nobody thought of: the mass gain only allows 60 % of LiFePO4
     Observation gain;
-    gain.kind = Observation::TgaAir, gain.technique = Technique::TGA, gain.mass.net = 1.5, gain.mass.gain = 1.5, gain.mass.toT = 900;
+    gain.kind = Observation::TgaAir, gain.technique = Technique::TGA, gain.mass.net = 1.5, gain.mass.gain = 1.5, gain.mass.toT = 900, gain.mass.gainMidT = 450;
     Observation pure;
     pure.shares = {PhaseShare{"LiFePO4", 95, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"Al", 5, 1, NAN, NAN, NAN, {}, {}}};
     const Composition glass = solveComposition({LFP, AL}, {pure, gain});
     check(glass.unseen.v > 50 && glass.unseen.v < 85 && glass.clashes.isEmpty(), "a part no method sees");
     // review 10: a gain far outside 300-600 °C is not taken for LiFePO4 oxidising (it would ask for 79 % of it)
     Observation late = gain;
-    late.mass.gain = 4, late.mass.net = 0.5 * 5.07, late.mass.gainMidT = 800;
+    late.mass.gain = 4, late.mass.net = 4, late.mass.gainMidT = 800;   // the rise stays in the net change: that change is not used either
     const Composition l = solveComposition({LFP, AL}, {half, late});
     check(std::abs(of(l, "LiFePO4").wt.v - 50) < 6 && l.clashes.isEmpty(), "a late gain is not LiFePO4's");
+    late.mass.gainMidT = NAN;   // where the rise is: not known (a project saved before 0.2.1)
+    const Composition l2 = solveComposition({LFP, AL}, {half, late});
+    check(std::abs(of(l2, "LiFePO4").wt.v - 50) < 6 && l2.clashes.isEmpty(), "a gain of unknown place is not LiFePO4's");
     // review 7: an XRD limit bounds only crystals; 20 % of amorphous LiF measured by the elements stays 20 %
     Observation alOnly;
     alOnly.shares = {PhaseShare{"Al", 100, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"LiF", NAN, NAN, NAN, NAN, 2, {}, {}}};
