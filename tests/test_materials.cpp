@@ -5,6 +5,7 @@
 #include "core/project.h"
 #include "link/pack.h"
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QDir>
 #include <QFileInfo>
 #include "core/evidence.h"
@@ -332,6 +333,21 @@ void testEntered() {
     QJsonObject old = toJson(m, "/data");
     old.remove("structures");
     check(fromJson(old, "/data").structures.isEmpty() && fromJson(old, "/data").name == "s", "an older project opens");
+    {   // missing numbers stay missing; the gas is read whatever its case
+        Measurement e;
+        e.technique = Technique::EDS, e.weight = Weight::Full, e.amountWeight = Weight::Full;
+        e.amounts = {Amount{"Fe", "K", 40, Weight::Full, {}, true, NAN}, Amount{"Al", "K", 5, Weight::Full, {}, true, NAN}};
+        Measurement g = none;
+        g.mass.water = 0;
+        Material p = Material::single("s");
+        p.components[0].stages[0].specimens = {Specimen{"a", {}, {}, {g, e}}};
+        QByteArray t = QJsonDocument(toJson(p, "/data")).toJson(QJsonDocument::Compact);
+        t.replace("\"at\":5", "\"at\":null").replace("\"atmosphere\":\"air\"", "\"atmosphere\":\"Air\"").replace(",\"water\":0", "");
+        const Material q = fromJson(QJsonDocument::fromJson(t).object(), "/data");
+        const QVector<Measurement> &ms = q.components[0].stages[0].specimens[0].measurements;
+        check(ms.size() == 2 && ms[1].amounts.size() == 1 && ms[1].amounts[0].element == "Fe", "an element without a number is left out, not read as 0 at.%");
+        check(ms[0].mass.atmosphere == "air" && !std::isfinite(ms[0].mass.water), "\"Air\" is air; missing water loss stays unknown");
+    }
     QTemporaryDir d;
     QFile f(d.filePath("run.txt"));
     f.open(QIODevice::WriteOnly);
@@ -484,6 +500,29 @@ void testRaman() {
         for (const Evidence &e : m.evidence) std::printf("  %s %d %s\n", qPrintable(e.compound), int(e.seen), qPrintable(e.detail));
     }
     check(m.file == wdf && m.weight == Weight::NotChecked, "Raman: filed under the .wdf, never decides");
+    {   // a series of two spectra (made up): the first shows nothing, the second carbon D and G; both are looked at
+        const QString ser = d.filePath("series.csv");
+        QFile f(ser);
+        f.open(QIODevice::WriteOnly);
+        QTextStream u(&f);
+        u << "raman_shift_cm1,t=0,t=1\n";
+        unsigned r = 7;
+        for (double x = 100; x <= 3200; x += 1) {
+            double a = 2000 + 0.3 * x, b = a;
+            for (const auto &k : bands) if (k[0] > 1300) b += k[1] / (1 + std::pow((x - k[0]) / (k[2] / 2), 2));
+            r = r * 1103515245u + 12345u;
+            const double e = (int((r >> 16) % 1000) - 500) * 0.02;
+            u << x << "," << a + e << "," << b + e << "\n";
+        }
+        f.close();
+        Measurement s2;
+        bool told = false;
+        check(measureRaman(ser, {}, &s2, &err), "Raman: a series is read");
+        for (const Field &c : s2.conditions) told |= c.name == "spectra" && c.value.startsWith("2, all used");
+        bool counted = false;
+        for (const Evidence &e : s2.evidence) counted |= e.compound == "C" && e.seen == Seen::Present && e.detail.contains("in 1 of 2 spectra");
+        check(seenOf(s2, "C") == int(Seen::Present) && told && counted, "Raman: every spectrum of a series is used, carbon in 1 of 2 said");
+    }
     // the two phosphates' nu1 bands: 949 is LiFePO4, 959 FePO4, never both
     const QVector<Evidence> fp = bandEvidence(Technique::Raman, {959.0, 1126.0}, 100, 3200);
     check(fp.size() == 1 && fp[0].compound == QLatin1String("FePO4") && fp[0].seen == Seen::Present, "Raman: FePO4 from 959 + 1126, not LiFePO4");
@@ -557,6 +596,18 @@ void testTga() {
     QString err;
     check(measureTga(csv, &m, &err), "TGA: text export read by LibreThermal's reader");
     check(m.file == csv && said(m.evidence, "PVDF") && !said(m.evidence, "C"), "TGA text export: PVDF step in nitrogen");
+    {   // a DSC run only (made up): rejected with a plain reason
+        const QString dsc = dir.filePath("dsc.csv");
+        QFile f(dsc);
+        f.open(QIODevice::WriteOnly);
+        QTextStream t(&f);
+        t << "Time (s),Temperature (°C),Heat flow (mW)\n";
+        for (int s = 0; s < 3000; ++s) t << s << "," << 30 + s / 6.0 << "," << -0.1 << "\n";
+        f.close();
+        Measurement d;
+        QString why;
+        check(!measureTga(dsc, &d, &why) && why.contains("DSC adds no amounts yet; a TGA run does."), "a DSC run alone: told plainly why it adds no amounts");
+    }
     if (!said(m.evidence, "PVDF")) {
         std::printf("  %s (%s)\n", qPrintable(weightName(m.weight)), qPrintable(m.weightReason));
         for (const Field &c : m.conditions) std::printf("  %s: %s\n", qPrintable(c.name), qPrintable(c.value));

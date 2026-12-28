@@ -106,7 +106,7 @@ bool measureTga(const QString &path, Measurement *out, QString *error, const QSt
         return false;
     }
     if (!run.hasMass()) {
-        if (error) *error = QStringLiteral("no mass column: not a TGA run");
+        if (error) *error = QStringLiteral("no mass column: a DSC run only. DSC adds no amounts yet; a TGA run does.");
         return false;
     }
     if (run.path.isEmpty()) run.path = path;
