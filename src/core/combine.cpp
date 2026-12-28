@@ -269,9 +269,11 @@ Combined combine(const QStringList &rows, int expected, const QString &compositi
             r.text = k.why;
             break;
         case Answer::RuledOut:
-            r.status = !r.expected ? Status::NotFound : limitTells && k.certain ? Status::Contradicted : Status::NotSeen;
-            if (r.status == Status::Contradicted) r.text = QStringLiteral("Contradicted by XRD: %1 wt% expected.").arg(r.expectedWt, 0, 'f', 1) + limit + QStringLiteral(" Amorphous?");
-            else r.text = QStringLiteral("Not seen by %1%2.").arg(listed(k.absentBy), k.certain ? QString() : QStringLiteral(", not certain")) + limit;
+            // XRD sees only crystals: a limit bounds the crystalline part, never the whole amount
+            r.status = !r.expected ? Status::NotFound : Status::NotSeen;
+            r.text = QStringLiteral("Not seen by %1%2.").arg(listed(k.absentBy), k.certain ? QString() : QStringLiteral(", not certain")) + limit;
+            if (limitTells && k.certain)
+                r.text += QStringLiteral(" %1 wt% expected: if it is there, it is amorphous; measure it by another method (EDS, TGA).").arg(r.expectedWt, 0, 'f', 1);
             break;
         case Answer::Open:
         case Answer::Undecided:

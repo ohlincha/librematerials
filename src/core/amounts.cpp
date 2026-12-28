@@ -219,8 +219,10 @@ void addRows(const Observation &o, const Basis &b, int method, Problem *p) {
             r.b = -share[i], r.scale = k, r.sk = share[i] * care * std::hypot(e[i], 0.03) + 1e-4, r.about = in[i].compound;
             p->rows << r;
         }
+        // a limit bounds only the crystalline part: it enters only where the compound also has an amorphous unknown (carbon)
+        auto amorphousToo = [&](const QString &c) { for (int j = 0; j < n; ++j) if (!b.u[j].crystalline && sameCompound(b.u[j].compound, c)) return true; return false; };
         for (const PhaseShare &x : o.shares)
-            if (const int j = find(x.compound); j >= 0 && x.limit > 0 && !(x.wt > 0) && k >= 0
+            if (const int j = find(x.compound); j >= 0 && x.limit > 0 && !(x.wt > 0) && k >= 0 && amorphousToo(x.compound)
                 && std::none_of(in.cbegin(), in.cend(), [&](const PhaseShare &f) { return sameCompound(f.compound, x.compound); })) {   // another form was found
                 Row r = row();
                 r.a[j] = 1, r.scale = k, r.sk = x.limit / 200, r.about = x.compound;

@@ -153,6 +153,11 @@ static void known() {
     pure.shares = {PhaseShare{"LiFePO4", 95, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"Al", 5, 1, NAN, NAN, NAN, {}, {}}};
     const Composition glass = solveComposition({LFP, AL}, {pure, gain});
     check(glass.unseen.v > 50 && glass.unseen.v < 85 && glass.clashes.isEmpty(), "a part no method sees");
+    // review 7: an XRD limit bounds only crystals; 20 % of amorphous LiF measured by the elements stays 20 %
+    Observation alOnly;
+    alOnly.shares = {PhaseShare{"Al", 100, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"LiF", NAN, NAN, NAN, NAN, 2, {}, {}}};
+    const Composition am = solveComposition({AL, LIF}, {alOnly, edsOf({{AL, LIF}, {0.8, 0.2}}, rng)});
+    check(am.valid && std::abs(of(am, "LiF").wt.v - 20) < 4, "an XRD limit does not bound an amorphous compound");
     std::printf("known: LiFePO4 %s, binder %s, carbon %s; together %s; unseen %s\n", qPrintable(rangeCell(of(all, "LiFePO4").wt)), qPrintable(rangeCell(of(all, "PVDF").wt)), qPrintable(rangeCell(of(all, "C").wt)),
                 qPrintable(rangeCell(two.together.value(0).wt)), qPrintable(rangeCell(glass.unseen)));
 }

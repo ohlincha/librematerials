@@ -273,7 +273,8 @@ void testExampleAndProject() {
         auto cell = [](const Combined &c, const char *n) { for (const CompoundRow &r : c.compounds) if (r.compound == QLatin1String(n)) return r; return CompoundRow(); };
         const Combined open = amountsOf(full, 1), known = amountsOf(full, 0);
         for (const Combined *c : {&open, &known}) for (const CompoundRow &r : c->compounds) if (!r.amount.compound.isEmpty()) std::printf("  %s: %s | %s\n", qPrintable(r.compound), qPrintable(amountOf(r)), qPrintable(r.amountText));
-        check(cell(open, "LiFePO4").amount.without.contains("carbon black") && amountOf(cell(open, "carbon black (amorphous)")).startsWith("at most"), "example: decided if there is no carbon black, which has its own row");
+        // review 7: XRD limits do not bound amorphous FePO4, LiF or SiO2, so XRD + TGA alone leave LiFePO4 open and say what would settle it
+        check(!cell(open, "LiFePO4").amount.wt.decided && cell(open, "FePO4").amountText.contains("EDS or elemental analysis"), "example: amorphous compounds left open, the method that settles them named");
         check(cell(known, "LiFePO4").amount.wt.decided, "example with TGA in air: decided");
         QTemporaryDir q;
         QString err;
@@ -836,7 +837,10 @@ void testCombine() {
     auto of = [](const QVector<const Measurement *> &ms, const char *comp, int expected = 1) { return combine({"LiF"}, expected, QString::fromUtf8(comp), ms); };
     const Measurement found = xrd(Seen::Present, 40, NAN), none = xrd(Seen::Absent, NAN, 1.5), care = xrd(Seen::Absent, NAN, 1.5, Weight::WithCare);
     check(of({&found}, "LiF 40, Al 60").compounds[0].status == Status::Confirmed, "combine: found is confirmed");
-    check(of({&none}, "LiF 20, Al 80").compounds[0].status == Status::Contradicted, "combine: expected far above the limit is contradicted");
+    {   // review 7: XRD sees only crystals; a limit far below the expected amount says "amorphous or absent", not "contradicted"
+        const CompoundRow r = of({&none}, "LiF 20, Al 80").compounds[0];
+        check(r.status == Status::NotSeen && r.text.contains("if crystalline") && r.text.contains("amorphous"), "combine: expected far above the limit is not seen, maybe amorphous");
+    }
     check(of({&none}, "LiF 2, Al 98").compounds[0].status == Status::NotSeen, "combine: expected near the limit is not seen");
     check(of({&care}, "LiF 20, Al 80").compounds[0].status == Status::NotSeen, "combine: a scan with care contradicts nothing");
     check(of({&none}, "", 0).compounds[0].status == Status::NotFound, "combine: not expected, not found");
