@@ -64,7 +64,7 @@ const Measurement *sameSample(const QVector<Measurement> &got, const Measurement
     const Measurement *mine = nullptr;
     for (const Measurement &g : got) if (g.part == old.part && (!mine || g.file == old.file)) mine = &g;
     // an unnamed result is replaced only by an unnamed one, unless it had nothing yet: a name now may be another sample
-    const bool had = !old.evidence.isEmpty() || !old.summary.isEmpty();
+    const bool had = hasResult(old);
     if (!mine && got.size() == 1 && old.part.isEmpty() && (!had || got.first().part.isEmpty())) mine = &got.first();
     return mine;
 }

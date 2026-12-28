@@ -96,7 +96,9 @@ struct Measurement {
     QVector<Evidence> evidence;
     QStringList sidecars;         // files that belong to it (pictures, text exports)
     QString date, by, note;       // typed in the table; the date also from the file when it states one
+    QString stale;                // not saved: why the file could not be analysed again (missing, unreadable, ...); its result then enters no amounts
 };
+bool hasResult(const Measurement &m);   // it holds some answer: evidence, a summary, amounts, phase shares or mass changes
 QString verdictText(const Measurement &m);   // its program's own answer, else the weight in words
 // one line for the table: what it found, or why it says nothing; absences only of the compounds asked about
 QString resultLine(const Measurement &m, const QStringList &expected = {});

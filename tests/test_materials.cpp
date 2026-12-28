@@ -317,6 +317,10 @@ void testEntered() {
     const Combined cmc = combine({"LiFePO4"}, 1, "LiFePO4 93, Na-CMC 7", {&n2});
     std::printf("CMC: %s | %s\n", qPrintable(amountOf(row(cmc, "Na-CMC"))), qPrintable(row(cmc, "Na-CMC").amountText));
     check(std::abs(row(cmc, "Na-CMC").amount.wt.v - 6.5) < 0.6 && row(cmc, "Na-CMC").amountText.contains("Assumed"), "Na-CMC from its own TGA loss, marked as assumed");
+    Measurement gone = n2;   // its file could not be analysed again: told, not counted
+    gone.stale = "file missing", gone.file = "/x/run.txt";
+    const Combined stl = combine({"LiFePO4"}, 1, "LiFePO4 93, Na-CMC 7", {&gone});
+    check(!row(stl, "Na-CMC").amount.wt.decided && !std::isfinite(row(stl, "Na-CMC").amount.wt.v) && stl.notes.join(" ").contains("run.txt): file missing; its earlier result is not used"), "a stale result enters no amounts, and the notes say so");
     const Combined bad = combine({"LiFePO4"}, 1, "LiFePO4 90, Unobtainium 10", {&n2});
     check(bad.notes.join(' ').contains("Unobtainium"), "the unknown name is in the notes");
     const Combined both = combine({"LiFePO4"}, 1, "LiFePO4 96, Na-CMC + SBR 4", {&n2});

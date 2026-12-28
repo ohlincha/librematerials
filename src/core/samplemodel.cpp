@@ -3,6 +3,7 @@
 #include "core/formula.h"
 
 #include <QHash>
+#include <cmath>
 
 namespace lm {
 
@@ -48,6 +49,9 @@ Weight weaker(Weight a, Weight b) {
     return rank(a) < rank(b) ? a : b;
 }
 
+bool hasResult(const Measurement &m) {
+    return !m.evidence.isEmpty() || !m.summary.isEmpty() || !m.amounts.isEmpty() || !m.shares.isEmpty() || std::isfinite(m.mass.loss) || std::isfinite(m.mass.net) || std::isfinite(m.mass.water);
+}
 QString verdictText(const Measurement &m) { return m.verdict.isEmpty() ? weightName(m.weight) : m.verdict; }
 
 QVector<int> Component::children(int stage) const {

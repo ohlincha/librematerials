@@ -130,13 +130,18 @@ namespace {
 // The composition from all measurements (docs/combined.md). The expected amounts are looked at only after it is calculated.
 void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
     QVector<Observation> obs;   // every measurement that gives amounts: replicates each with their own scale; what contradicts is told as a clash
-    for (const Measurement *m : ms) {
+    QVector<const Measurement *> fresh;
+    for (const Measurement *m : ms) {   // an earlier result whose file could not be analysed again: told, never counted
+        if (m->stale.isEmpty()) fresh << m;
+        else if (hasResult(*m)) c->notes << QStringLiteral("%1%2 (%3): %4; its earlier result is not used for amounts.").arg(techniqueName(m->technique), m->part.isEmpty() ? QString() : QStringLiteral(" ") + m->part, m->file.section(QLatin1Char('/'), -1), m->stale);
+    }
+    for (const Measurement *m : fresh) {
         if (m->technique != Technique::XRD || m->shares.isEmpty() || m->amountWeight == Weight::NotChecked || m->amountWeight == Weight::NotReportable) continue;
         Observation o;
         o.shares = m->shares, o.care = m->amountWeight != Weight::Full;
         obs << o;
     }
-    for (const Measurement *m : ms) {
+    for (const Measurement *m : fresh) {
         Observation o;
         o.technique = m->technique, o.care = m->weight == Weight::WithCare;
         if (m->weight == Weight::NotReportable) continue;

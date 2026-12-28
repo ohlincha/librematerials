@@ -879,17 +879,18 @@ void MainWindow::analyseAgain() {   // after new references or a newer version; 
                 for (Measurement &x : sp.measurements) {
                     progress.setValue(done++);
                     if (progress.wasCanceled() || x.file.isEmpty() || x.technique == Technique::Other) continue;
-                    const bool had = !x.evidence.isEmpty() || !x.summary.isEmpty();
-                    if (!QFileInfo::exists(x.file)) { missing += had; continue; }
+                    const bool had = hasResult(x);
+                    if (!QFileInfo::exists(x.file)) { missing += had; x.stale = QStringLiteral("file missing"); continue; }
                     const QString gas = x.mass.typed ? x.mass.atmosphere : QString();
                     const QString key = gas + x.file + QLatin1Char('\n') + x.sidecars.join(QLatin1Char('\n')) + QLatin1Char('\n') + QString::number(int(x.technique));
                     if (!cache.contains(key))   // a file with several samples is read once
                         cache[key] = x.technique == Technique::XPS ? analyseXps(QStringList{x.file} + x.sidecars) : analyseFile(x.file, x.technique, x.sidecars, gas);
                     const QVector<Measurement> &got = cache[key];
                     const Measurement *mine = sameSample(got, x);   // the sample chosen on import, never another one
-                    if (!mine) { other += had; continue; }
-                    if (had && mine->evidence.isEmpty() && mine->summary.isEmpty() && mine->weight != Weight::NotReportable && mine->amountWeight == Weight::NotChecked) {   // no longer readable: what was there stays
+                    if (!mine) { other += had; x.stale = QStringLiteral("the file no longer holds this sample"); continue; }
+                    if (had && !hasResult(*mine) && mine->weight != Weight::NotReportable && mine->amountWeight == Weight::NotChecked) {   // no longer readable: what was there stays
                         ++unread;
+                        x.stale = QStringLiteral("file not readable");
                         continue;
                     }
                     Measurement g = *mine;
@@ -906,7 +907,7 @@ void MainWindow::analyseAgain() {   // after new references or a newer version; 
     if (missing) why << QStringLiteral("%1 file(s) missing").arg(missing);
     if (other) why << QStringLiteral("%1 file(s) no longer hold this sample").arg(other);
     if (unread) why << QStringLiteral("%1 file(s) not readable").arg(unread);
-    if (!why.isEmpty()) m_status->setText(QStringLiteral("Not analysed again: %1. Their earlier results are kept and still count in the amounts; remove them or find the files.").arg(why.join(QStringLiteral(", "))));
+    if (!why.isEmpty()) m_status->setText(QStringLiteral("Not analysed again: %1. Their earlier results are kept but no longer count in the amounts; remove them or find the files.").arg(why.join(QStringLiteral(", "))));
 }
 
 void MainWindow::moveMeasurements(const QVector<int> &rows, int stage) {
