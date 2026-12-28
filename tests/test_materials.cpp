@@ -934,6 +934,11 @@ void testReview() {
     const Combined two = combine({"Al", "Fe"}, 0, "", {&x, &a, &b});
     check(!two.composition.valid && two.composition.why.contains("2 samples") && two.notes.join(' ').contains("2 samples"), "review 1: two samples of one file: no composition, why told");
     check(combinedText(two).contains("none") && combinedObject(two).value("all_methods_why").toString().contains("samples"), "review 1: text and JSON say why");
+    // 2: every measurement counts, whatever its order; two that disagree are told as a clash
+    const Measurement e1 = edsOf("A", 90, 10), e2 = edsOf("A", 10, 90);
+    auto feOf = [](const Combined &k) { for (const CompoundAmount &a : k.composition.compounds) if (a.compound == "Fe") return a.wt.v; return double(NAN); };
+    const Combined ab = combine({"Al", "Fe"}, 0, "Al 50, Fe 50", {&e1, &e2}), ba = combine({"Al", "Fe"}, 0, "Al 50, Fe 50", {&e2, &e1});
+    check(std::abs(feOf(ab) - feOf(ba)) < 0.5 && ab.notes.join(' ').contains("contradict"), "review 2: two EDS, either order: same amounts, the clash told");
 }
 
 int main(int argc, char **argv) {

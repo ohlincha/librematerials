@@ -121,25 +121,25 @@ QString amountOf(const CompoundRow &r) {
 
 namespace {
 // The composition from all measurements (docs/combined.md). The expected amounts are looked at only after it is calculated.
-void composeAmounts(Combined *c, const QVector<const Measurement *> &ms, const Measurement *xrd) {
-    QVector<Observation> obs;
-    if (xrd) {
+void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
+    QVector<Observation> obs;   // every measurement that gives amounts: replicates each with their own scale; what contradicts is told as a clash
+    for (const Measurement *m : ms) {
+        if (m->technique != Technique::XRD || m->shares.isEmpty() || m->amountWeight == Weight::NotChecked || m->amountWeight == Weight::NotReportable) continue;
         Observation o;
-        o.shares = xrd->shares, o.care = xrd->amountWeight != Weight::Full;
+        o.shares = m->shares, o.care = m->amountWeight != Weight::Full;
         obs << o;
     }
-    QSet<int> had;   // one of each kind: the first with full weight, else the first
-    for (int pass = 0; pass < 2; ++pass)
-        for (const Measurement *m : ms) {
-            Observation o;
-            o.technique = m->technique, o.care = m->weight == Weight::WithCare;
-            if (m->weight == Weight::NotReportable || (pass == 0 && m->weight != Weight::Full)) continue;
-            if (m->technique == Technique::TGA && !m->mass.atmosphere.isEmpty()) o.kind = m->mass.atmosphere == QLatin1String("air") ? Observation::TgaAir : Observation::TgaInert, o.mass = m->mass;
-            else if (m->technique == Technique::EDS && !m->amounts.isEmpty()) o.kind = Observation::Elements, o.elements = m->amounts;
-            else continue;
-            if (had.contains(o.kind)) continue;
-            had << o.kind, obs << o;
-        }
+    for (const Measurement *m : ms) {
+        Observation o;
+        o.technique = m->technique, o.care = m->weight == Weight::WithCare;
+        if (m->weight == Weight::NotReportable) continue;
+        if (m->technique == Technique::TGA && !m->mass.atmosphere.isEmpty()) o.kind = m->mass.atmosphere == QLatin1String("air") ? Observation::TgaAir : Observation::TgaInert, o.mass = m->mass;
+        else if (m->technique == Technique::EDS && !m->amounts.isEmpty()) o.kind = Observation::Elements, o.elements = m->amounts;
+        else continue;
+        if (o.kind != Observation::Elements && std::isfinite(o.mass.loss) && o.mass.toT < 600)
+            c->notes << QStringLiteral("%1 up to %2 °C: too short for amounts (600 °C or more needed); its mass loss is not used.").arg(o.name()).arg(o.mass.toT, 0, 'f', 0);
+        obs << o;
+    }
     QVector<Unknown> u;
     for (const CompoundRow &r : c->compounds) {
         const Answer a = r.conclusion.answer;
@@ -284,7 +284,7 @@ Combined combine(const QStringList &rows, int expected, const QString &compositi
         c.composition.why = QStringLiteral("No amounts: this stage holds %1. Remove the measurements of the other samples, or move each to its own stage; then the amounts are calculated.").arg(samples);
         c.notes << c.composition.why;
     } else {
-        composeAmounts(&c, ms, xrd);
+        composeAmounts(&c, ms);
         if (!c.composition.valid && !c.composition.why.isEmpty()) c.notes.prepend(c.composition.why);
     }
     QStringList told;
