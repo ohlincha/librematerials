@@ -357,10 +357,18 @@ Composition solveComposition(const QVector<Unknown> &unknowns, const QVector<Obs
     // a measured compound whose mass cannot be calculated would vanish and the rest be closed to 100 %: no amounts then
     QStringList lost;
     auto inBasis = [&](const QString &k) { return std::any_of(b.u.cbegin(), b.u.cend(), [&](const Unknown &u) { return sameCompound(u.compound, k); }); };
-    for (const Unknown &u : unknowns) if (u.shown && !inBasis(u.compound) && !lost.contains(u.name)) lost << u.name;
+    // also one expected but not shown: the rest would be closed to 100 % without it
+    for (const Unknown &u : unknowns) if (!inBasis(u.compound) && !lost.contains(u.name)) lost << u.name;
+    auto crystalIn = [&](const QString &k) { return std::any_of(b.u.cbegin(), b.u.cend(), [&](const Unknown &u) { return u.crystalline && sameCompound(u.compound, k); }); };
     for (const Observation &o : all)
-        if (o.kind == Observation::Xrd)
-            for (const PhaseShare &x : o.shares) if (x.wt > 0 && !inBasis(x.compound) && !lost.contains(prettyFormula(x.compound))) lost << prettyFormula(x.compound);
+        if (o.kind == Observation::Xrd) {   // a crystalline share of what is taken as amorphous (a polymer) has no unknown to go to
+            for (const PhaseShare &x : o.shares) if (x.wt > 0 && !crystalIn(x.compound) && !lost.contains(prettyFormula(x.compound))) lost << prettyFormula(x.compound);
+        } else if (o.kind == Observation::Elements) {   // an element (1 at.% or more) of no compound considered
+            for (const Amount &a : o.elements)
+                if (a.at >= 1 && a.element != QLatin1String("C") && a.element != QLatin1String("H") && !lost.contains(a.element)
+                    && std::none_of(b.n.cbegin(), b.n.cend(), [&](const QMap<QString, double> &n) { return n.value(a.element) > 0; }))
+                    lost << a.element;
+        }
     if (!lost.isEmpty()) {
         c.why = QStringLiteral("No amounts: %1 %2 measured, but %3 amount cannot be calculated here (no formula with known elements, or not among the compounds of this sample). "
                                "Enter it as a formula with fixed numbers (LiFePO4, not LixFePO4) or name it in the expected composition; then the amounts are calculated.")

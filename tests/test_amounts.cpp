@@ -164,6 +164,20 @@ static void known() {
     late.mass.gainMidT = NAN;   // where the rise is: not known (a project saved before 0.2.1)
     const Composition l2 = solveComposition({LFP, AL}, {half, late});
     check(std::abs(of(l2, "LiFePO4").wt.v - 50) < 6 && l2.clashes.isEmpty(), "a gain of unknown place is not LiFePO4's");
+    // review 3: nothing measured vanishes before the rest is closed to 100 %
+    Observation cu;
+    cu.kind = Observation::Elements, cu.technique = Technique::EDS;
+    cu.elements.resize(2), cu.elements[0].element = "Al", cu.elements[1].element = "Cu", cu.elements[0].at = cu.elements[1].at = 50;
+    const Composition c1 = solveComposition({AL}, {cu});
+    check(!c1.valid && c1.why.contains("Cu"), "an element of no compound: no amounts, and why");
+    Observation pv;
+    pv.shares = {PhaseShare{"Al", 60, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"PVDF", 40, 1, NAN, NAN, NAN, {}, {}}};
+    const Composition c2 = solveComposition({AL, PVDF}, {pv});
+    check(!c2.valid && c2.why.contains("PVDF"), "a crystalline share of a compound taken as amorphous: no amounts, and why");
+    Unknown lix = AL;
+    lix.compound = lix.name = "LixFePO4", lix.shown = false;
+    const Composition c3 = solveComposition({LFP, AL, lix}, {half});
+    check(!c3.valid && c3.why.contains("LixFePO4"), "an expected compound without a usable formula: no amounts, and why");
     // review 7: an XRD limit bounds only crystals; 20 % of amorphous LiF measured by the elements stays 20 %
     Observation alOnly;
     alOnly.shares = {PhaseShare{"Al", 100, 1, NAN, NAN, NAN, {}, {}}, PhaseShare{"LiF", NAN, NAN, NAN, NAN, 2, {}, {}}};
