@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(LibreMaterials VERSION 0.2.0 LANGUAGES CXX)
+project(LibreMaterials VERSION 0.2.1 LANGUAGES CXX)
 # LibreMaterials: one battery-materials sample's evidence across techniques (analysis only, no drivers).
 #   src/core: data model, evidence rule, file suggestions (Qt Core; knows no other program)
 #   src/link: one small library per linked program core (lm_xrd, lm_xps, lm_ir, lm_raman, lm_thermal): the only code that sees its headers

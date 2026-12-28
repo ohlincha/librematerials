@@ -4,7 +4,7 @@
 analysed by the code of its own Libre program and gives one row with what it found. Analysis only; it controls no
 instrument.
 
-**Latest release: [0.2.0](https://github.com/ohlincha/librematerials/releases/latest)** (2026-12-27): one composition from all measurements, amounts with conditions, own reference structures per sample.
+**Latest release: [0.2.1](https://github.com/ohlincha/librematerials/releases/latest)** (2026-12-28): repairs after a review: no composition when the data cannot give one, every measurement used, samples kept apart. [All versions](CHANGELOG.md)
 
 ![The example sample](docs/screenshot.png)
 

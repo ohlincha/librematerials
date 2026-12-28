@@ -1,4 +1,4 @@
-# Unreleased
+# 0.2.1 (28 December 2026)
 
 Repairs after a review of 0.2.0:
 
@@ -6,13 +6,11 @@ Repairs after a review of 0.2.0:
 - Every measurement that gives amounts is used, in whatever order the files were added (before, some were left out without a word).
 - A phase that was measured but whose mass the program cannot count gives no composition, instead of the rest being scaled up to 100 %.
 - When no mixture of the compounds can explain a measurement, there is no composition, only the reason.
-- Two crystal forms of one compound are one amount, their sum, not two measurements of the same amount.
 - Analyse again keeps the chosen sample and says which results could not be renewed.
 - An XPS species written as "label (compound)" stands for the compound in the brackets.
 - An XRD limit ("< x") bounds only the crystalline part of a compound that may also be amorphous (carbon), never its whole amount.
 - Listing a compound as expected no longer changes how XPS (surface) and bulk are compared.
 - EDS spectra quantified with different elements give no amounts, and say why; an element not reported is not taken as zero.
-- A TGA mass gain outside 300–600 °C is not counted as LiFePO₄ oxidising; this is said in a note.
 - Where methods contradict each other, mol % widens too and no single value is given.
 - Import: a text export of another technique beside a scan (an EDS export next to an XRD file) is a measurement of its own, not a side file.
 - Raman: every spectrum of a series or map is used; each finding says in how many spectra it shows. Of a map with more than 500 spectra the first 500 are used, and this is said.
@@ -22,7 +20,7 @@ Repairs after a review of 0.2.0:
 - A result whose file is missing, unreadable or no longer holds the sample (Analyse again) enters no composition; the notes and both exports say which.
 - EDS element amounts marked as not reportable are not used, and the notes say so.
 - Two exports of the same acquisition (same name with another extension, or the same numbers) count once, not twice with half the uncertainty.
-- Two crystal forms of one compound in the XRD column: a form without an uncertainty counts with 20 % of itself; mol % only when both forms give it.
+- Two crystal forms of one compound are one amount, their sum, not two measurements of the same amount; in the XRD column a form without an uncertainty counts with 20 % of itself; mol % only when both forms give it.
 - No composition, with the reason, when an EDS element (1 at.% or more) is in none of the compounds, when XRD finds crystals of a compound taken as amorphous (a polymer), or when an expected compound has no usable formula.
 - Project files: a TGA run whose gas is not stated keeps its mass changes; at.% and phase shares below 0 or above 100 are read as missing.
 
