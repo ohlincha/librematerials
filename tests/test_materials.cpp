@@ -383,6 +383,15 @@ void testImporter() {
         if (r.relative.endsWith("s1.wdf")) check(r.sidecars.size() == 2, "Raman text and picture attached to the .wdf");
     }
     check(of["top.xy"] == "study", "a file in the chosen folder: the folder's name");
+    {   // review 13: an EDS text export with the name of an XRD scan is a measurement of its own, not a side file
+        QTemporaryDir e;
+        touch(e, {"s/sample.brml"});
+        QFile t(e.filePath("s/sample.txt"));
+        t.open(QIODevice::WriteOnly), t.write("#FORMAT      : EMSA/MAS Spectral Data File\n#VERSION     : 1.0\n"), t.close();
+        const QVector<ImportRow> two = scanFolder(e.filePath("s") + "/");
+        check(two.size() == 2 && std::none_of(two.cbegin(), two.cend(), [](const ImportRow &r) { return !r.sidecars.isEmpty(); })
+                  && std::any_of(two.cbegin(), two.cend(), [](const ImportRow &r) { return r.technique == Technique::EDS; }), "review 13: EDS export beside an XRD scan stays a measurement");
+    }
     check(of["batch 2/XRD/a.xy"] == "batch 2" && of["electrode A/IR/b.dpt"] == "electrode A", "a technique's folder belongs to the one above");
     check(of["electrode A/cycled/XRD data/c.xy"] == "electrode A, cycled" && of["electrode B/cycled/c.xy"] == "electrode B, cycled", "two folders of one name: two samples");
     check(of["stored in air 30 d/x.xy"] == "stored in air 30 d", "a folder's name as it is written");

@@ -158,13 +158,15 @@ QVector<ImportRow> scanFolder(const QString &folder, int maxFiles, bool *truncat
         if (!sideExt.contains(QFileInfo(rows[i].relative).suffix().toLower())) mainOf.insert(stemOf(i), i);
     for (int i = 0; i < rows.size(); ++i)
         if (QFileInfo(rows[i].relative).suffix().toLower() == QLatin1String("txt") && !mainOf.contains(stemOf(i))) mainOf.insert(stemOf(i), i);
+    // a text file whose content shows another method (an EMSA EDS export beside an XRD scan) is a measurement of its own
+    auto ownMeasurement = [&](int i, int m) { return rows[i].suggestion.techniqueFromContent && rows[i].technique != Technique::Other && rows[i].technique != rows[m].technique; };
     QVector<ImportRow> out;
     QVector<int> index(rows.size(), -1);
     for (int i = 0; i < rows.size(); ++i) {
         const QFileInfo f(rows[i].relative);
         if (sideExt.contains(f.suffix().toLower())) {
             const int m = mainOf.value(f.path() + QLatin1Char('/') + f.completeBaseName().toLower(), -1);
-            if (m >= 0 && m != i) continue;   // attached below
+            if (m >= 0 && m != i && !ownMeasurement(i, m)) continue;   // attached below
         }
         index[i] = out.size();
         out << rows[i];
@@ -173,7 +175,7 @@ QVector<ImportRow> scanFolder(const QString &folder, int maxFiles, bool *truncat
         const QFileInfo f(rows[i].relative);
         if (!sideExt.contains(f.suffix().toLower())) continue;
         const int m = mainOf.value(f.path() + QLatin1Char('/') + f.completeBaseName().toLower(), -1);
-        if (m >= 0 && m != i && index[m] >= 0) out[index[m]].sidecars << rows[i].path;
+        if (m >= 0 && m != i && index[m] >= 0 && !ownMeasurement(i, m)) out[index[m]].sidecars << rows[i].path;
     }
     nameSamples(out, top);
     return out;
