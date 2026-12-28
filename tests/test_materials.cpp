@@ -332,6 +332,20 @@ void testEntered() {
     two.shares = {PhaseShare{"TiO2", 30, 1, 25, 1, NAN, {}, {}}, PhaseShare{"TiO2", 30, NAN, NAN, NAN, NAN, {}, {}}, PhaseShare{"Al", 40, 1, 50, 1, NAN, {}, {}}};
     const Combined poly = combine({"TiO2", "Al"}, 2, {}, {&two});
     check(std::abs(row(poly, "TiO2").xrd.wt - 60) < 1e-9 && std::isfinite(row(poly, "TiO2").xrd.sWt) && std::abs(row(poly, "TiO2").xrd.sWt - std::hypot(1.0, 6.0)) < 1e-9 && !std::isfinite(row(poly, "TiO2").xrd.mol), "two forms: σ never NaN, mol% only when both give it");
+    Measurement e1;   // review: two exports of one acquisition count once (not twice, with half the uncertainty)
+    e1.technique = Technique::EDS, e1.weight = e1.amountWeight = Weight::Full, e1.file = "/x/map.emsa";
+    e1.amounts.resize(4);
+    const char *els[] = {"Fe", "P", "O", "Al"};
+    const double ats[] = {12, 12, 48, 28};
+    for (int i = 0; i < 4; ++i) e1.amounts[i].element = els[i], e1.amounts[i].at = ats[i];
+    e1.evidence << Evidence{"Al", Seen::Present, {}} << Evidence{"FePO4", Seen::Possible, {}};
+    Measurement x1;   // LiFePO4 shown by its phase
+    x1.technique = Technique::XRD, x1.weight = Weight::Full, x1.evidence << Evidence{"LiFePO4", Seen::Present, {}} << Evidence{"Al", Seen::Present, {}};
+    Measurement e2 = e1;
+    e2.file = "/y/copy.txt";
+    const Combined one = combine({"LiFePO4", "Al"}, 2, {}, {&x1, &e1}), dup = combine({"LiFePO4", "Al"}, 2, {}, {&x1, &e1, &e2});
+    check(one.composition.valid && dup.composition.compounds.size() == one.composition.compounds.size() && std::abs(dup.composition.compounds[0].wt.s() - one.composition.compounds[0].wt.s()) < 1e-9
+              && dup.notes.join(" ").contains("one acquisition; counted once"), "the same acquisition twice: counted once");
     const Combined bad = combine({"LiFePO4"}, 1, "LiFePO4 90, Unobtainium 10", {&n2});
     check(bad.notes.join(' ').contains("Unobtainium"), "the unknown name is in the notes");
     const Combined both = combine({"LiFePO4"}, 1, "LiFePO4 96, Na-CMC + SBR 4", {&n2});

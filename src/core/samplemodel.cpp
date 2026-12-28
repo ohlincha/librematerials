@@ -50,7 +50,7 @@ Weight weaker(Weight a, Weight b) {
 }
 
 bool hasResult(const Measurement &m) {
-    return !m.evidence.isEmpty() || !m.summary.isEmpty() || !m.amounts.isEmpty() || !m.shares.isEmpty() || std::isfinite(m.mass.loss) || std::isfinite(m.mass.net) || std::isfinite(m.mass.water);
+    return !m.evidence.isEmpty() || !m.summary.isEmpty() || !m.amounts.isEmpty() || !m.shares.isEmpty() || std::isfinite(m.mass.loss) || std::isfinite(m.mass.net);
 }
 QString verdictText(const Measurement &m) { return m.verdict.isEmpty() ? weightName(m.weight) : m.verdict; }
 

@@ -3,6 +3,7 @@
 #include "core/formula.h"
 #include "core/polymers.h"
 
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QMap>
 #include <QRegularExpression>
@@ -131,8 +132,25 @@ namespace {
 void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
     QVector<Observation> obs;   // every measurement that gives amounts: replicates each with their own scale; what contradicts is told as a clash
     QVector<const Measurement *> fresh;
+    // two exports of one acquisition (scan.brml and scan.xy, or the same numbers twice) are one measurement: counted once
+    auto sameNumbers = [](const Measurement &a, const Measurement &b) {
+        if (a.shares.size() != b.shares.size() || a.amounts.size() != b.amounts.size()) return false;
+        for (int i = 0; i < a.shares.size(); ++i) if (a.shares[i].compound != b.shares[i].compound || !(a.shares[i].wt == b.shares[i].wt || (std::isnan(a.shares[i].wt) && std::isnan(b.shares[i].wt)))) return false;
+        for (int i = 0; i < a.amounts.size(); ++i) if (a.amounts[i].element != b.amounts[i].element || a.amounts[i].at != b.amounts[i].at) return false;
+        if (a.technique == Technique::TGA) return a.mass.atmosphere == b.mass.atmosphere && a.mass.loss == b.mass.loss && a.mass.net == b.mass.net && a.mass.gain == b.mass.gain && a.mass.water == b.mass.water;
+        return !a.shares.isEmpty() || !a.amounts.isEmpty();
+    };
+    auto stem = [](const QString &f) { const QFileInfo i(f); return (i.path() + QLatin1Char('/') + i.completeBaseName()).toLower(); };
+    auto once = [&](const Measurement *m) {
+        for (const Measurement *f : fresh)
+            if (f->technique == m->technique && f->part == m->part && ((!m->file.isEmpty() && f->file != m->file && stem(f->file) == stem(m->file)) || sameNumbers(*f, *m))) {
+                c->notes << QStringLiteral("%1: %2 and %3 are one acquisition; counted once.").arg(techniqueName(m->technique), f->file.section(QLatin1Char('/'), -1), m->file.section(QLatin1Char('/'), -1));
+                return false;
+            }
+        return true;
+    };
     for (const Measurement *m : ms) {   // an earlier result whose file could not be analysed again: told, never counted
-        if (m->stale.isEmpty()) fresh << m;
+        if (m->stale.isEmpty()) { if (once(m)) fresh << m; }
         else if (hasResult(*m)) c->notes << QStringLiteral("%1%2 (%3): %4; its earlier result is not used for amounts.").arg(techniqueName(m->technique), m->part.isEmpty() ? QString() : QStringLiteral(" ") + m->part, m->file.section(QLatin1Char('/'), -1), m->stale);
     }
     for (const Measurement *m : fresh) {
