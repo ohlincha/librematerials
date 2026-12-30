@@ -150,7 +150,10 @@ bool Remote::place(const QString &f, bool replace, const std::function<bool(cons
         QFile from(at), to(f);
         if (from.open(QIODevice::ReadOnly) && to.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
             copied = true;
-            while (copied && !from.atEnd()) copied = to.write(from.read(1 << 20)) >= 0;
+            while (copied && !from.atEnd()) {   // every byte, or nothing: a short write or a failed read is a failure
+                const QByteArray chunk = from.read(1 << 20);
+                copied = !chunk.isEmpty() && to.write(chunk) == chunk.size();
+            }
             if (!to.flush() || !copied) copied = false, to.remove();
         }
     }
@@ -303,8 +306,9 @@ Remote::Remote(MainWindow *w) : QObject(w), w_(w) {
             else if (w_->m_revision != rev) quitWhy_ = u("Not closed: the sample was changed after quit was asked.");
             else if (w_->m_dirty && !discard) quitWhy_ = u("Not closed: unsaved changes.");
             if (!quitWhy_.isEmpty()) return;
+            const bool was = w_->m_dirty;
             w_->m_dirty = false;
-            if (!w_->close()) quitWhy_ = u("Not closed.");
+            if (!w_->close()) w_->m_dirty = was, quitWhy_ = u("Not closed.");   // the unsaved mark stays when the window stays
         });
         return ok({{u("closing"), true}});
     });
@@ -375,8 +379,12 @@ void Remote::addSample() {
             bool replace = false;
             if (const auto e = target(a, u("save"), {u("lmproj")}, &f, &replace); !e.isEmpty()) return e;
             QString why;
-            if (!place(f, replace, [this, f](const QString &at) { return w_->saveTo(f, at); }, &why))
+            const bool wasDirty = w_->m_dirty;
+            const QString wasPath = w_->m_path;
+            if (!place(f, replace, [this, f](const QString &at) { return w_->saveTo(f, at); }, &why)) {
+                w_->m_dirty = wasDirty, w_->m_path = wasPath;   // not saved where it was asked: still unsaved
                 return no(why.isEmpty() ? u("Not saved: ") + f : why, why.endsWith('?') ? QStringList{u("save ") + f + u(" --replace")} : QStringList());
+            }
             return ok(state());
         }
         return w_->saveTo(f) ? ok(state()) : no(u("Not saved: ") + f);
@@ -651,9 +659,10 @@ bool Remote::eventFilter(QObject *o, QEvent *e) {
 }
 
 bool Remote::busy() {
-    // a modal dialog counts while it is shown, and after that while its event loop runs (exec has not returned)
+    // a modal dialog counts while it is shown, and after that while its event loop runs (exec has not returned); a dialog
+    // that is gone (deleted with the action that made it, or shown before the program's own loop) no longer counts
     const int now = QThread::currentThread()->loopLevel();
-    modal_.erase(std::remove_if(modal_.begin(), modal_.end(), [now](const auto &m) { return (!m.first || m.first->isHidden()) && now <= m.second; }), modal_.end());
+    modal_.erase(std::remove_if(modal_.begin(), modal_.end(), [now](const auto &m) { return !m.first || (m.first->isHidden() && now <= m.second); }), modal_.end());
     return !modal_.isEmpty();
 }
 
@@ -684,7 +693,11 @@ QJsonObject Remote::handle(const QJsonObject &q) {
     return no(n.isEmpty() ? u("Which command?") : u("No command ") + n, names);
 }
 
-static void send(QLocalSocket *s, const QJsonObject &o) { s->write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'), s->flush(); }
+static constexpr qint64 kUnread = 32 << 20;   // answers a client has not read: more and it is dropped
+static void send(QLocalSocket *s, const QJsonObject &o) {
+    if (s->bytesToWrite() > kUnread) return s->abort();
+    s->write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'), s->flush();
+}
 static constexpr qint64 kLongest = 1 << 20;   // bytes of one command
 static constexpr int kClients = 8;            // connections at once
 static constexpr int kWaitMs = 10000;         // for a whole command: else the connection is dropped
@@ -778,6 +791,8 @@ void Remote::read(QLocalSocket *s) {
     // too long: said once, the rest is read and dropped. Hanging up while the sender still writes loses the answer on macOS
     if (s->property("dropped").toBool()) { s->readAll(); return; }
     if (s->bytesAvailable() >= kLongest && !s->canReadLine()) { s->setProperty("dropped", true), s->readAll(), send(s, no(u("The command is too long."))); return; }
+    // part of a command: the time keeps running (a sender trickling bytes does not get more)
+    if (!s->canReadLine()) return;
     auto *wait = s->findChild<QTimer *>(u("wait"));
     if (wait) wait->stop();   // not while a command is carried out
     while (there && s->canReadLine()) {
