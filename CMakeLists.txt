@@ -3,7 +3,7 @@ project(LibreMaterials VERSION 0.2.1 LANGUAGES CXX)
 # LibreMaterials: one battery-materials sample's evidence across techniques (analysis only, no drivers).
 #   src/core: data model, evidence rule, file suggestions (Qt Core; knows no other program)
 #   src/link: one small library per linked program core (lm_xrd, lm_xps, lm_ir, lm_raman, lm_thermal): the only code that sees its headers
-#   src/gui:  the window (Qt Widgets)
+#   src/gui:  the window (Qt Widgets); src/cli: librematerials-cli, which drives the open window (--remote)
 # The analysis itself lives in the sibling programs' src/core and is compiled from there (cmake/cores.cmake).
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,6 +56,10 @@ qt_add_resources(librematerials res PREFIX "/" BASE resources FILES resources/th
                  resources/fonts/JetBrainsMono-SemiBold.ttf)
 target_link_libraries(librematerials PRIVATE lm_core lm_pack lm_xrd lm_xps lm_ir lm_raman lm_thermal lm_cycle lm_eds lm_cod Qt6::Widgets)
 set_target_properties(librematerials PROPERTIES OUTPUT_NAME LibreMaterials)
+target_link_libraries(librematerials PRIVATE Qt6::Network)   # the local socket of the commands from outside
+add_executable(librematerials-cli src/cli/main.cpp)
+target_include_directories(librematerials-cli PRIVATE src)
+target_link_libraries(librematerials-cli PRIVATE Qt6::Core Qt6::Network)
 
 enable_testing()
 add_executable(test_materials tests/test_materials.cpp)
@@ -69,9 +73,15 @@ add_test(NAME xrdlink COMMAND test_xrdlink)
 set(WINDOW_SOURCES ${GUI_SOURCES})
 list(FILTER WINDOW_SOURCES EXCLUDE REGEX "src/gui/main\\.cpp$")
 add_executable(test_window tests/test_window.cpp ${WINDOW_SOURCES})   # the window itself: import list, menus of the table
-target_link_libraries(test_window PRIVATE lm_core lm_pack lm_xrd lm_xps lm_ir lm_raman lm_thermal lm_cycle lm_eds lm_cod Qt6::Widgets)
+target_link_libraries(test_window PRIVATE lm_core lm_pack lm_xrd lm_xps lm_ir lm_raman lm_thermal lm_cycle lm_eds lm_cod Qt6::Widgets Qt6::Network)
 add_test(NAME window COMMAND test_window)
 set_tests_properties(window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# the window driven from outside: every control has a command, a second window is refused, the real librematerials-cli
+add_executable(test_remote tests/test_remote.cpp ${WINDOW_SOURCES})
+target_link_libraries(test_remote PRIVATE lm_core lm_pack lm_xrd lm_xps lm_ir lm_raman lm_thermal lm_cycle lm_eds lm_cod Qt6::Widgets Qt6::Network)
+qt_add_resources(test_remote testres PREFIX "/" BASE resources FILES resources/theme.qss resources/icon.png resources/help/instructions.html resources/help/methods.html)
+add_test(NAME window-remote COMMAND test_remote $<TARGET_FILE:librematerials-cli> ${CMAKE_BINARY_DIR}/pictures)
+set_tests_properties(window-remote PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 add_executable(test_amounts tests/test_amounts.cpp)   # with the study on 300 calculated samples
 target_link_libraries(test_amounts PRIVATE lm_core)
 add_test(NAME amounts COMMAND test_amounts)

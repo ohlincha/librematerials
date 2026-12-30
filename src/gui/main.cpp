@@ -1,14 +1,17 @@
 #include "app/theme.h"
 #include "gui/mainwindow.h"
+#include "gui/remote.h"
 
 #include <QApplication>
 #include <QIcon>
 #include <QScreen>
+#include <QStatusBar>
 #include <QTimer>
 #include <algorithm>
 
 // Arguments: a project (.lmproj) or a sent sample (.lmsample), --example for the example sample, or --import FOLDER [--send FILE.lmsample];
 // --compounds, --history: that page.
+// The window listens for commands from outside from the start (librematerials-cli --remote; remote.h).
 // Environment: LIBREMATERIALS_THEME (dark, light, system); LIBRE_SCREEN (open on that screen), LIBRE_MAXIMIZED=1.
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -29,6 +32,7 @@ int main(int argc, char **argv) {
         if (args[1] != QLatin1String("--example") && !w.openAny(args[1])) return 1;
         return w.exportResults(args[k + 1]) ? 0 : 1;
     }
+    if (QString why; qEnvironmentVariable("LIBREMATERIALS_SHOT").isEmpty() && !w.remote()->listen(&why)) w.statusBar()->showMessage(why, 10000);
     if (args.contains(QLatin1String("--history"))) QTimer::singleShot(0, &w, [&w] { w.setView(MainWindow::Compare); });   // after the file is open
     if (args.contains(QLatin1String("--compounds"))) QTimer::singleShot(0, &w, [&w] { w.setView(MainWindow::Compounds); });   // after the file is open
     if (const QString name = qEnvironmentVariable("LIBRE_SCREEN"); !name.isEmpty())

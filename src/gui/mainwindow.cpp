@@ -5,6 +5,7 @@
 #include "gui/flowchart.h"
 #include "gui/flowlayout.h"
 #include "gui/importdialog.h"
+#include "gui/remote.h"
 #include "link/codlink.h"
 #include "link/pack.h"
 #include "link/thermallink.h"
@@ -68,22 +69,6 @@
 using namespace lm;
 
 namespace {
-// A file (or a folder of XPS exports) that holds several samples: which one is this stage's? Asked, never guessed. Without a
-// window (command line) all are kept, and the amounts say that the stage holds several samples.
-QVector<Measurement> onePart(QWidget *w, QVector<Measurement> got) {
-    QStringList parts;
-    for (const Measurement &m : got) if (!m.part.isEmpty() && !parts.contains(m.part)) parts << m.part;
-    if (parts.size() < 2 || !w->isVisible()) return got;
-    const QString all = QStringLiteral("All of them (no amounts until each is in its own stage)");
-    bool ok = false;
-    const QString p = QInputDialog::getItem(w, QStringLiteral("Several samples"), QStringLiteral("%1 holds %2 samples. Which one is this sample?").arg(QFileInfo(got[0].file).fileName()).arg(parts.size()),
-                                            QStringList(parts) << all, 0, false, &ok);
-    if (!ok || p == all) return got;
-    got.erase(std::remove_if(got.begin(), got.end(), [&](const Measurement &m) { return !m.part.isEmpty() && m.part != p; }), got.end());
-    return got;
-}
-
-
 QString seenText(Seen s) {
     switch (s) {
     case Seen::Present: return QStringLiteral("found");
@@ -412,7 +397,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_status = new QLabel;
     statusBar()->addWidget(m_status, 1);
 
-    QMenu *file = menuBar()->addMenu(QStringLiteral("&File"));
+    QMenu *file = m_fileMenu = menuBar()->addMenu(QStringLiteral("&File"));
     file->addAction(QStringLiteral("&New sample…"), QKeySequence::New, this, &MainWindow::newSample);
     file->addAction(QStringLiteral("New sample from a &folder…"), this, &MainWindow::newFromFolder);
     file->addAction(QStringLiteral("&Open…"), QKeySequence::Open, this, &MainWindow::openDialog);
@@ -421,7 +406,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     file->addAction(QStringLiteral("E&xpected composition…"), this, &MainWindow::editComposition);
     file->addAction(QStringLiteral("Export &results…"), this, [this] {
         const QString f = QFileDialog::getSaveFileName(this, QStringLiteral("Export results"), m_material.name + QStringLiteral(".json"), QStringLiteral("JSON (*.json);;Text (*.txt)"));
-        if (!f.isEmpty() && !exportResults(f)) QMessageBox::warning(this, QStringLiteral("Export results"), QStringLiteral("The file could not be written: ") + f);
+        if (!f.isEmpty() && !exportResults(f)) warn(QStringLiteral("Export results"), QStringLiteral("The file could not be written: ") + f);
     });
     file->addAction(QStringLiteral("&Make a copy to send…"), this, &MainWindow::sendDialog);
     file->addSeparator();
@@ -434,6 +419,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     Theme::addAppearanceMenu(menuBar(), this);
     for (QAction *a : menuBar()->actions())
         if (a->menu() && a->text().remove(QLatin1Char('&')) == QLatin1String("Settings")) {
+            m_settingsMenu = a->menu();
             QMenu *refs = a->menu()->addMenu(QStringLiteral("XRD &references"));
             refs->addAction(QStringLiteral("&Search the open database (COD)…"), this, [this] {
                 if (searchOpenDatabase(this)) referencesChanged();
@@ -445,7 +431,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             });
             refs->addAction(QStringLiteral("&Own folder…"), this, &MainWindow::chooseReferences);
         }
-    QMenu *helpMenu = menuBar()->addMenu(QStringLiteral("&Help"));
+    QMenu *helpMenu = m_helpMenu = menuBar()->addMenu(QStringLiteral("&Help"));
     helpMenu->addAction(QStringLiteral("&Instructions"), this, [this] { help(QStringLiteral("instructions")); });
     helpMenu->addAction(QStringLiteral("&Methods and references"), this, [this] { help(QStringLiteral("methods")); });
     helpMenu->addSeparator();
@@ -456,6 +442,35 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_status->setText(QStringLiteral("No sample open"));
     refreshTitle();
     resize(1440, 820);
+    m_remote = new Remote(this);
+}
+
+// A file (or a folder of XPS exports) that holds several samples: which one is this stage's? Asked, never guessed. Without a
+// window (command line) all are kept, and the amounts say that the stage holds several samples. From outside: m_part.
+QVector<Measurement> MainWindow::onePart(QVector<Measurement> got) {
+    QStringList parts;
+    for (const Measurement &m : got) if (!m.part.isEmpty() && !parts.contains(m.part)) parts << m.part;
+    if (parts.size() < 2) return got;
+    for (const QString &p : parts) if (!m_parts.contains(p)) m_parts << p;
+    QString p;
+    if (m_said) {
+        if (!parts.contains(m_part)) return got;
+        p = m_part;
+    } else {
+        if (!isVisible()) return got;
+        const QString all = QStringLiteral("All of them (no amounts until each is in its own stage)");
+        bool ok = false;
+        p = QInputDialog::getItem(this, QStringLiteral("Several samples"), QStringLiteral("%1 holds %2 samples. Which one is this sample?").arg(QFileInfo(got[0].file).fileName()).arg(parts.size()),
+                                  QStringList(parts) << all, 0, false, &ok);
+        if (!ok || p == all) return got;
+    }
+    got.erase(std::remove_if(got.begin(), got.end(), [&](const Measurement &m) { return !m.part.isEmpty() && m.part != p; }), got.end());
+    return got;
+}
+
+void MainWindow::warn(const QString &title, const QString &text) {
+    if (m_said) *m_said += (m_said->isEmpty() ? QString() : QStringLiteral("\n")) + text;
+    else QMessageBox::warning(this, title, text);
 }
 
 void MainWindow::about() {
@@ -496,8 +511,11 @@ void MainWindow::importFolder(const QString &folder) {
             d.accept();
         });
     if (d.exec() != QDialog::Accepted) return;
+    importRows(folder, d.rows(), d.name(), d.chemistry());
+}
+
+void MainWindow::importRows(const QString &folder, QVector<ImportRow> rows, const QString &name, const QString &chemistry) {
     QSettings().setValue(QStringLiteral("files/last"), folder);
-    QVector<ImportRow> rows = d.rows();
     int same = 0;
     {   // copies of a file (same name, same content) once
         QHash<QString, QVector<ImportRow>> seen;
@@ -526,8 +544,8 @@ void MainWindow::importFolder(const QString &folder) {
     }
     const QStringList stages = importStages(rows);
     Material m;
-    m.name = d.name().isEmpty() ? folderSampleName(folder) : d.name();
-    m.chemistry = d.chemistry();
+    m.name = name.isEmpty() ? folderSampleName(folder) : name;
+    m.chemistry = chemistry;
     Component c;
     c.name = QStringLiteral("material");
     for (int i = 0; i < stages.size(); ++i) {
@@ -554,10 +572,10 @@ void MainWindow::importFolder(const QString &folder) {
             xpsSide[r.path] = r.sidecars;
             continue;
         }
-        for (const Measurement &x : onePart(this, analyseFile(r.path, r.technique, r.sidecars))) c.stages[si].specimens[0].measurements << x;
+        for (const Measurement &x : onePart(analyseFile(r.path, r.technique, r.sidecars))) c.stages[si].specimens[0].measurements << x;
     }
     if (!progress.wasCanceled())
-        for (auto it = xps.cbegin(); it != xps.cend(); ++it) c.stages[it.key().first].specimens[0].measurements << onePart(this, analyseXps(it.value(), xpsSide));
+        for (auto it = xps.cbegin(); it != xps.cend(); ++it) c.stages[it.key().first].specimens[0].measurements << onePart(analyseXps(it.value(), xpsSide));
     progress.setValue(rows.size());
     if (c.stages.size() == 1 && c.stages[0].name == folderSampleName(folder)) c.stages[0].name = m.name;   // the name typed in the dialog
     m.components << c;
@@ -578,7 +596,7 @@ bool MainWindow::openProject(const QString &path) {
     Material m;
     QString err;
     if (!loadProject(path, &m, &err)) {
-        QMessageBox::warning(this, QStringLiteral("Open"), QStringLiteral("%1 could not be opened: %2").arg(QFileInfo(path).fileName(), err));
+        warn(QStringLiteral("Open"), QStringLiteral("%1 could not be opened: %2").arg(QFileInfo(path).fileName(), err));
         return false;
     }
     QSettings().setValue(QStringLiteral("files/last"), QFileInfo(path).absolutePath());
@@ -597,9 +615,13 @@ bool MainWindow::save(bool askName) {
         if (path.isEmpty()) return false;
         if (!path.endsWith(QLatin1String(".lmproj"))) path += QStringLiteral(".lmproj");
     }
+    return saveTo(path);
+}
+
+bool MainWindow::saveTo(const QString &path) {
     QString err;
     if (!saveProject(m_material, path, &err)) {
-        QMessageBox::warning(this, QStringLiteral("Save"), QStringLiteral("Not saved: %1").arg(err));
+        warn(QStringLiteral("Save"), QStringLiteral("Not saved: %1").arg(err));
         return false;
     }
     m_path = path;
@@ -819,6 +841,11 @@ void MainWindow::removeMeasurement() {
     const Measurement *x = measurementAt(r);
     if (!x) return;
     if (QMessageBox::question(this, QStringLiteral("Remove"), QStringLiteral("Remove %1 from this sample? The file itself stays where it is.").arg(QFileInfo(x->file).fileName())) != QMessageBox::Yes) return;
+    removeRow(r);
+}
+
+void MainWindow::removeRow(int r) {
+    if (!measurementAt(r)) return;
     const auto at = m_tableRows[r];
     m_material.components[m_component].stages[m_stage].specimens[at.first].measurements.remove(at.second);
     rebuildChart();
@@ -854,7 +881,7 @@ void MainWindow::setGas(int row, const QString &gas) {
     Measurement *old = measurementAt(row);
     if (!old) return;
     const QVector<Measurement> got = analyseFile(old->file, Technique::TGA, old->sidecars, gas);
-    if (got.isEmpty() || got[0].mass.atmosphere != gas) return void(QMessageBox::warning(this, QStringLiteral("Gas of this run"), got.isEmpty() ? QString() : got[0].weightReason));
+    if (got.isEmpty() || got[0].mass.atmosphere != gas) return warn(QStringLiteral("Gas of this run"), got.isEmpty() ? QStringLiteral("The run could not be read again.") : got[0].weightReason);
     Measurement now = got[0];
     now.by = old->by, now.note = old->note;
     if (!old->date.isEmpty()) now.date = old->date;
@@ -985,10 +1012,10 @@ void MainWindow::addFiles(const QStringList &files) {
         const Technique t = suggestFilingFor(f, parts.mid(std::max(0, int(parts.size()) - 3)).join(QLatin1Char('/'))).technique;
         unknown += t == Technique::Other;
         if (t == Technique::XPS) xps[QFileInfo(f).absolutePath()] << f, given[f] = with;
-        else s.specimens.first().measurements << onePart(this, analyseFile(f, t, with));
+        else s.specimens.first().measurements << onePart(analyseFile(f, t, with));
     }
     if (!progress.wasCanceled())
-        for (auto it = xps.cbegin(); it != xps.cend(); ++it) s.specimens.first().measurements << onePart(this, analyseXps(it.value(), given));
+        for (auto it = xps.cbegin(); it != xps.cend(); ++it) s.specimens.first().measurements << onePart(analyseXps(it.value(), given));
     progress.setValue(int(mains.size()));
     rebuildChart();
     setView(Table);
@@ -1044,8 +1071,12 @@ void MainWindow::newSample() {
     f->addRow(bb);
     d.resize(420, d.sizeHint().height());
     if (d.exec() != QDialog::Accepted) return;
-    Material m = Material::single(name->text().trimmed());
-    m.chemistry = chem->currentData().toString();
+    startSample(name->text().trimmed(), chem->currentData().toString());
+}
+
+void MainWindow::startSample(const QString &name, const QString &chemistry) {
+    Material m = Material::single(name);
+    m.chemistry = chemistry;
     m.components[0].stages[0].name = m.name;
     m_pages->setCurrentIndex(Table);
     setMaterial(m, {}, false);
@@ -1082,12 +1113,20 @@ void MainWindow::madeFrom() {
     f->addRow(bb);
     d.resize(520, d.sizeHint().height());
     if (d.exec() != QDialog::Accepted) return;
+    QVector<int> also;
+    for (const auto &o : others) if (o.second->isChecked()) also << o.first;
+    addMadeFrom(name->text().trimmed(), what->text().trimmed(), with->text().trimmed(), also);
+}
+
+void MainWindow::addMadeFrom(const QString &name, const QString &what, const QString &with, const QVector<int> &others) {
+    if (m_component >= m_material.components.size()) return;
+    Component &c = m_material.components[m_component];
     Stage s;
-    s.name = name->text().trimmed();
-    s.treatment = what->text().trimmed();
+    s.name = name;
+    s.treatment = what;
     s.parent = m_stage;
-    if (!with->text().trimmed().isEmpty()) s.parameters << Field{QStringLiteral("mixed with"), with->text().trimmed()};
-    for (const auto &o : others) if (o.second->isChecked()) s.mixedWith << o.first;
+    if (!with.isEmpty()) s.parameters << Field{QStringLiteral("mixed with"), with};
+    s.mixedWith = others;
     s.specimens << Specimen{QStringLiteral("specimen"), {}, {}, {}};
     c.stages << s;
     m_stage = int(c.stages.size()) - 1;
@@ -1098,11 +1137,17 @@ void MainWindow::madeFrom() {
 
 // --- one file to send ----------------------------------------------------------------------------------------------
 
-bool MainWindow::openAny(const QString &path) {
+QString MainWindow::openedBefore(const QString &sample) const {
+    const QString folder = unpackFolder(sample, QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/LibreMaterials"));
+    return QFileInfo::exists(folder + QStringLiteral("/sample.lmproj")) ? folder : QString();
+}
+
+bool MainWindow::openAny(const QString &path, int again) {
     if (!path.endsWith(QLatin1String(".lmsample"), Qt::CaseInsensitive)) return openProject(path);
     const QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/LibreMaterials");
     QString folder = unpackFolder(path, docs);
-    if (QFileInfo::exists(folder + QStringLiteral("/sample.lmproj"))) {   // opened before: maybe worked on since
+    if (QFileInfo::exists(folder + QStringLiteral("/sample.lmproj")) && again == 1) return openProject(folder + QStringLiteral("/sample.lmproj"));
+    if (QFileInfo::exists(folder + QStringLiteral("/sample.lmproj")) && again == 0) {   // opened before: maybe worked on since
         QMessageBox q(QMessageBox::Question, QStringLiteral("Opened before"),
                       QStringLiteral("%1 was opened before, in\n%2").arg(QFileInfo(path).fileName(), QDir::toNativeSeparators(folder)), QMessageBox::Cancel, this);
         auto *mine = q.addButton(QStringLiteral("Continue with that copy"), QMessageBox::AcceptRole);
@@ -1116,7 +1161,7 @@ bool MainWindow::openAny(const QString &path) {
     for (int k = 2; QFileInfo::exists(folder) && !QDir(folder).isEmpty(); ++k) folder = base + QStringLiteral(" (%1)").arg(k);
     QString project, err;
     if (!unpackSample(path, folder, &project, &err)) {
-        QMessageBox::warning(this, QStringLiteral("Open"), QStringLiteral("%1 could not be opened: %2").arg(QFileInfo(path).fileName(), err));
+        warn(QStringLiteral("Open"), QStringLiteral("%1 could not be opened: %2").arg(QFileInfo(path).fileName(), err));
         return false;
     }
     if (!openProject(project)) return false;
@@ -1129,13 +1174,14 @@ bool MainWindow::sendCopy(const QString &path) {
     QString err;
     QStringList notes;
     if (!packSample(m_material, path, &missing, &err, &notes)) {
-        QMessageBox::warning(this, QStringLiteral("Make a copy to send"), QStringLiteral("Not made: %1").arg(err));
+        warn(QStringLiteral("Make a copy to send"), QStringLiteral("Not made: %1").arg(err));
         return false;
     }
     m_status->setText(QStringLiteral("%1 (%2 MB) holds the sample and its data%3")
                           .arg(QDir::toNativeSeparators(path)).arg(QFileInfo(path).size() / 1e6, 0, 'f', 1)
                           .arg(missing.isEmpty() ? QString() : QStringLiteral("; %1 file(s) were not found and are left out").arg(missing.size())));
-    if (!notes.isEmpty()) QMessageBox::information(this, QStringLiteral("Make a copy to send"), notes.join(QStringLiteral("\n\n")));
+    if (!notes.isEmpty() && m_said) m_status->setText(m_status->text() + QStringLiteral(" · ") + notes.join(QStringLiteral(" · ")));
+    else if (!notes.isEmpty()) QMessageBox::information(this, QStringLiteral("Make a copy to send"), notes.join(QStringLiteral("\n\n")));
     return true;
 }
 
@@ -1155,14 +1201,22 @@ void MainWindow::editComposition() {
     showStage(m_component, m_stage);
 }
 
-bool MainWindow::exportResults(const QString &path) {
+QJsonObject MainWindow::resultsObject() const {
     const auto ms = stageMeasurements();
     const Combined c = combine(compoundRows(m_preset, ms), int(m_preset.compounds.size()), m_material.composition, ms);
     QJsonObject o = combinedObject(c);
+    o["sample"] = m_material.name, o["stage"] = m_material.components.value(m_component).stages.value(m_stage).name, o["expected_composition"] = m_material.composition,
+    o["program"] = QStringLiteral("LibreMaterials " LIBREMATERIALS_VERSION);
+    return o;
+}
+
+bool MainWindow::exportResults(const QString &path) {
+    if (m_material.components.isEmpty()) return false;
+    const auto ms = stageMeasurements();
+    const Combined c = combine(compoundRows(m_preset, ms), int(m_preset.compounds.size()), m_material.composition, ms);
     const QString stage = m_material.components[m_component].stages.value(m_stage).name;
-    o["sample"] = m_material.name, o["stage"] = stage, o["expected_composition"] = m_material.composition, o["program"] = QStringLiteral("LibreMaterials " LIBREMATERIALS_VERSION);
     QFile f(path);
-    return f.open(QIODevice::WriteOnly) && f.write(path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) ? QJsonDocument(o).toJson() : (m_material.name + QStringLiteral(" · ") + stage + QStringLiteral("\n\n") + combinedText(c)).toUtf8()) > 0;
+    return f.open(QIODevice::WriteOnly) && f.write(path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) ? QJsonDocument(resultsObject()).toJson() : (m_material.name + QStringLiteral(" · ") + stage + QStringLiteral("\n\n") + combinedText(c)).toUtf8()) > 0;
 }
 
 void MainWindow::sendDialog() {

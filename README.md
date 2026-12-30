@@ -51,6 +51,14 @@ ctest --test-dir build
 
 Other locations: `-DLIBREXRD_DIR=... -DLIBREXPS_DIR=... -DLIBREIR_DIR=... -DLIBRERAMAN_DIR=... -DLIBRETHERMAL_DIR=... -DLIBREECHEM_DIR=... -DLIBREEDS_DIR=...`. Needs Qt 6.2+ (Core, Widgets, Network), Eigen 3.4+ (for LibreRaman's code) and a C++17 compiler.
 
+## Driven from outside
+
+Everything the window can do has a command, for scripts and AI agents: `librematerials-cli --remote help` lists them, answers are JSON.
+See [AGENTS.md](AGENTS.md).
+
+    librematerials-cli --remote open example
+    librematerials-cli --remote results
+
 ## License
 
 MIT. C. André Ohlin, Umeå University.

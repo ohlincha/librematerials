@@ -2,12 +2,15 @@
 // One sample is a table: a row per measurement (method, file, date, who, result, notes). Once something is made from
 // it, a flow chart at the left shows where every sample comes from; a click shows that sample's table. Compounds sums
 // the results up per compound, Compare puts the samples side by side; the right panel explains the selected row.
+#include "core/importer.h"
 #include "core/presets.h"
 #include "core/samplemodel.h"
 
+#include <QJsonObject>
 #include <QMainWindow>
 
 class QLabel;
+class QMenu;
 class QPushButton;
 class QStackedWidget;
 class QTableWidget;
@@ -18,6 +21,7 @@ class QTableWidgetItem;
 class QDragEnterEvent;
 class QDropEvent;
 class QWidget;
+class Remote;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -29,13 +33,25 @@ public:
     bool openProject(const QString &path);    // false: an error was shown
     enum View { Table, Compounds, Compare };
     void setView(int page);
-    bool openAny(const QString &path);        // a project, or a sample sent as one file (unpacked first)
+    bool openAny(const QString &path, int again = 0);   // a project, or a sample sent as one file (unpacked first). Opened
+                                                        // before: 0 ask, 1 continue with that copy, 2 a new copy
     bool sendCopy(const QString &path);       // the sample and its data in one file
     void addFiles(const QStringList &files);  // to the shown sample
     void importFolder(const QString &folder); // new sample from this folder (asks for confirmation)
+    Remote *remote() const { return m_remote; }   // commands from outside (remote.h)
 
 private:
+    friend class Remote;
     void about();
+    void warn(const QString &title, const QString &text);   // a message box; from outside: the command's answer
+    QVector<lm::Measurement> onePart(QVector<lm::Measurement> got);   // a file with several samples: which one is this?
+    void importRows(const QString &folder, QVector<lm::ImportRow> rows, const QString &name, const QString &chemistry);
+    void startSample(const QString &name, const QString &chemistry);
+    void addMadeFrom(const QString &name, const QString &what, const QString &with, const QVector<int> &others);
+    bool saveTo(const QString &path);
+    void removeRow(int row);
+    QString openedBefore(const QString &sample) const;   // the folder a sent sample was unpacked to before; empty: never
+    QJsonObject resultsObject() const;                   // the shown sample's combined result, as exported
     void openDialog();
     void newFromFolder();
     bool save(bool askName);
@@ -108,4 +124,9 @@ private:
     QLabel *m_rightTitle = nullptr;
     QTextBrowser *m_evidence = nullptr;
     QLabel *m_status = nullptr;
+    QMenu *m_fileMenu = nullptr, *m_settingsMenu = nullptr, *m_helpMenu = nullptr;
+    Remote *m_remote = nullptr;
+    QString *m_said = nullptr;   // a command from outside runs: messages go here, not into boxes
+    QString m_part;              // from outside: the sample of a file with several ("" : all of them)
+    QStringList m_parts;         // the samples such a file held, for the answer
 };

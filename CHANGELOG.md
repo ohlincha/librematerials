@@ -1,3 +1,9 @@
+# 0.2.2
+
+- Driven from outside: the window listens from the start, and `librematerials-cli --remote COMMAND` does everything the window does
+  (open, new sample, import a folder, add files, the table and its menu, made from, edit, composition, views, results, export, send,
+  references, COD search, appearance, picture, quit). Answers are JSON; see AGENTS.md. Only the window opened first listens.
+
 # 0.2.1 (28 December 2026)
 
 Repairs after a review of 0.2.0:
