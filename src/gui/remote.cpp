@@ -131,13 +131,15 @@ QJsonObject Remote::target(QStringList a, const QString &cmd, const QStringList 
 
 bool Remote::place(const QString &f, bool replace, const std::function<bool(const QString &)> &write, QString *why) {
     if (replace) return write(f);   // the writers replace atomically (QSaveFile)
-    QTemporaryFile t(QFileInfo(f).absolutePath() + u("/.") + QFileInfo(f).fileName() + u(".XXXXXX"));
-    if (!t.open()) return *why = t.errorString(), false;
-    t.close();
-    const QString at = t.fileName();
-    if (!write(at)) return false;
+    QString at;
+    {   // a free name beside the target; the object is gone (its handle closed, also on Windows) before anything is written
+        QTemporaryFile t(QFileInfo(f).absolutePath() + u("/.") + QFileInfo(f).fileName() + u(".XXXXXX"));
+        if (!t.open()) return *why = t.errorString(), false;
+        t.setAutoRemove(false);
+        at = t.fileName();
+    }
+    if (!write(at)) return QFile::remove(at), false;
     // a new name only: link() and MoveFileEx without REPLACE_EXISTING fail when the name is taken, also by a link
-    t.setAutoRemove(false);
 #ifdef Q_OS_WIN
     const bool done = MoveFileExW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(at).utf16()), reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(f).utf16()), 0);
     const bool taken = !done && (GetLastError() == ERROR_ALREADY_EXISTS || GetLastError() == ERROR_FILE_EXISTS);
