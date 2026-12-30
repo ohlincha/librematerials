@@ -1,8 +1,10 @@
-# 0.2.2
+# 0.2.2 (30 December 2026)
 
 - Driven from outside: the window listens from the start, and `librematerials-cli --remote COMMAND` does everything the window does
   (open, new sample, import a folder, add files, the table and its menu, made from, edit, composition, views, results, export, send,
   references, COD search, appearance, picture, quit). Answers are JSON; see AGENTS.md. Only the window opened first listens.
+  On Linux and macOS the commands go through a folder only this user can open. Unsaved changes are never lost by a command:
+  it asks for `save` or `--discard`, and a new file is never written over an existing one without `--replace`.
 
 # 0.2.1 (28 December 2026)
 
