@@ -21,6 +21,7 @@
 #include <QResizeEvent>
 #include <QFile>
 #include <QFileDialog>
+#include <QSaveFile>
 #include <QInputDialog>
 #include <QJsonDocument>
 #include <QMessageBox>
@@ -618,9 +619,9 @@ bool MainWindow::save(bool askName) {
     return saveTo(path);
 }
 
-bool MainWindow::saveTo(const QString &path) {
+bool MainWindow::saveTo(const QString &path, const QString &writeAt) {
     QString err;
-    if (!saveProject(m_material, path, &err)) {
+    if (!saveProject(m_material, writeAt.isEmpty() ? path : writeAt, &err)) {
         warn(QStringLiteral("Save"), QStringLiteral("Not saved: %1").arg(err));
         return false;
     }
@@ -668,6 +669,7 @@ void MainWindow::setMaterial(const Material &m, const QString &path, bool exampl
 
 void MainWindow::changed() {
     m_dirty = true;
+    ++m_revision;
     int stages = 0, meas = 0;
     for (const Component &c : m_material.components)
         for (const Stage &s : c.stages) {
@@ -943,6 +945,7 @@ void MainWindow::moveMeasurements(const QVector<int> &rows, int stage) {
     QVector<QPair<int, int>> at;
     for (int r : rows) if (measurementAt(r)) at << qMakePair(int(m_tableRows[r].first), int(m_tableRows[r].second));
     std::sort(at.begin(), at.end());
+    at.erase(std::unique(at.begin(), at.end()), at.end());   // a row given twice is moved once
     if (c.stages[stage].specimens.isEmpty()) c.stages[stage].specimens << Specimen{QStringLiteral("specimen"), {}, {}, {}};
     for (const auto &a : at) c.stages[stage].specimens.first().measurements << c.stages[m_stage].specimens[a.first].measurements[a.second];
     for (auto a = at.crbegin(); a != at.crend(); ++a) c.stages[m_stage].specimens[a->first].measurements.remove(a->second);
@@ -1169,16 +1172,16 @@ bool MainWindow::openAny(const QString &path, int again) {
     return true;
 }
 
-bool MainWindow::sendCopy(const QString &path) {
+bool MainWindow::sendCopy(const QString &path, const QString &writeAt) {
     QStringList missing;
     QString err;
     QStringList notes;
-    if (!packSample(m_material, path, &missing, &err, &notes)) {
+    if (!packSample(m_material, writeAt.isEmpty() ? path : writeAt, &missing, &err, &notes)) {
         warn(QStringLiteral("Make a copy to send"), QStringLiteral("Not made: %1").arg(err));
         return false;
     }
     m_status->setText(QStringLiteral("%1 (%2 MB) holds the sample and its data%3")
-                          .arg(QDir::toNativeSeparators(path)).arg(QFileInfo(path).size() / 1e6, 0, 'f', 1)
+                          .arg(QDir::toNativeSeparators(path)).arg(QFileInfo(writeAt.isEmpty() ? path : writeAt).size() / 1e6, 0, 'f', 1)
                           .arg(missing.isEmpty() ? QString() : QStringLiteral("; %1 file(s) were not found and are left out").arg(missing.size())));
     if (!notes.isEmpty() && m_said) m_status->setText(m_status->text() + QStringLiteral(" · ") + notes.join(QStringLiteral(" · ")));
     else if (!notes.isEmpty()) QMessageBox::information(this, QStringLiteral("Make a copy to send"), notes.join(QStringLiteral("\n\n")));
@@ -1210,13 +1213,14 @@ QJsonObject MainWindow::resultsObject() const {
     return o;
 }
 
-bool MainWindow::exportResults(const QString &path) {
+bool MainWindow::exportResults(const QString &path, const QString &writeAt) {
     if (m_material.components.isEmpty()) return false;
     const auto ms = stageMeasurements();
     const Combined c = combine(compoundRows(m_preset, ms), int(m_preset.compounds.size()), m_material.composition, ms);
     const QString stage = m_material.components[m_component].stages.value(m_stage).name;
-    QFile f(path);
-    return f.open(QIODevice::WriteOnly) && f.write(path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) ? QJsonDocument(resultsObject()).toJson() : (m_material.name + QStringLiteral(" · ") + stage + QStringLiteral("\n\n") + combinedText(c)).toUtf8()) > 0;
+    QSaveFile f(writeAt.isEmpty() ? path : writeAt);
+    return f.open(QIODevice::WriteOnly) &&
+           f.write(path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) ? QJsonDocument(resultsObject()).toJson() : (m_material.name + QStringLiteral(" · ") + stage + QStringLiteral("\n\n") + combinedText(c)).toUtf8()) > 0 && f.commit();
 }
 
 void MainWindow::sendDialog() {

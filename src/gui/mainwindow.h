@@ -28,14 +28,14 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     void editComposition();                   // what the user expects, weight %
-    bool exportResults(const QString &path);  // .json, else plain text: the sample shown
+    bool exportResults(const QString &path, const QString &writeAt = {});  // .json, else plain text: the sample shown; the bytes to writeAt if given
     void showExample();                       // the offline simulator: the example sample
     bool openProject(const QString &path);    // false: an error was shown
     enum View { Table, Compounds, Compare };
     void setView(int page);
     bool openAny(const QString &path, int again = 0);   // a project, or a sample sent as one file (unpacked first). Opened
                                                         // before: 0 ask, 1 continue with that copy, 2 a new copy
-    bool sendCopy(const QString &path);       // the sample and its data in one file
+    bool sendCopy(const QString &path, const QString &writeAt = {});       // the sample and its data in one file
     void addFiles(const QStringList &files);  // to the shown sample
     void importFolder(const QString &folder); // new sample from this folder (asks for confirmation)
     Remote *remote() const { return m_remote; }   // commands from outside (remote.h)
@@ -48,7 +48,7 @@ private:
     void importRows(const QString &folder, QVector<lm::ImportRow> rows, const QString &name, const QString &chemistry);
     void startSample(const QString &name, const QString &chemistry);
     void addMadeFrom(const QString &name, const QString &what, const QString &with, const QVector<int> &others);
-    bool saveTo(const QString &path);
+    bool saveTo(const QString &path, const QString &writeAt = {});   // writeAt: the bytes go there first (the caller renames it to path)
     void removeRow(int row);
     QString openedBefore(const QString &sample) const;   // the folder a sent sample was unpacked to before; empty: never
     QJsonObject resultsObject() const;                   // the shown sample's combined result, as exported
@@ -96,6 +96,7 @@ private:
     lm::Preset m_preset;
     QString m_path;              // the project file; empty: not saved yet
     bool m_dirty = false;        // changed since opened or saved
+    quint64 m_revision = 0;      // counts every change (changed()): a quit asked before a change does not drop it
     bool m_example = false;      // the example sample: never saved over a file without asking for a name
     int m_component = 0, m_stage = 0;
     QStringList m_rows;          // the grid's compounds

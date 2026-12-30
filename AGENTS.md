@@ -27,3 +27,13 @@ where there is a question, `choices`. Exit code: 0 done, 1 refused, 2 no window.
 - Rows are counted from 1, as shown; `table` first. Files folded away below the table come with `silent show`.
 - In `results`, read `all_methods_valid`, `all_methods_why` and `all_methods_notes` before the amounts; an amount can hold only under a condition ("if no carbon black").
 - The commands are listed once, in `src/gui/remote.cpp`. A new control needs its `commands` property; the test `window-remote` fails without it.
+- `quit` answers `"closing":true`; until the window has closed every command but `state` and `help` is refused with `closing`. If the
+  close is dropped (a dialog opened, or the sample changed in the window), `state` says why in `quit`.
+- After `close` has closed a dialog, commands are refused with `busy` until the window action that showed it has returned; ask again.
+- A file is written new: if one appeared meanwhile, or the name is a link, it is refused. `--replace` writes over it in one step.
+- At most 8 connections at once; a command not complete within 10 s drops its connection.
+
+## Known limits
+
+- Unix: the socket's private folder is checked once; a folder above it that another account may change could swap it before the socket is made (the same in all our programs).
+- Windows: the CLI does not check who serves the pipe; another account that made the pipe first would receive the commands (the same in all our programs).

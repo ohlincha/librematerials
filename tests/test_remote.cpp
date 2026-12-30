@@ -3,6 +3,7 @@
 // Arguments: the path of librematerials-cli, a folder for pictures of the pages.
 #include "gui/mainwindow.h"
 #include "gui/remote.h"
+#include "gui/remoteclient.h"
 
 #include <QApplication>
 #include <QDir>
@@ -10,11 +11,16 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QLocalSocket>
+#include <QMenuBar>
+#include <QMessageBox>
 #include <QProcess>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <cmath>
+#include <memory>
+#include <vector>
 #include <cstdio>
 
 static int failed = 0;
@@ -99,8 +105,10 @@ int main(int argc, char **argv) {
     covered("example, Data");
     for (const QString &theme : {QString("dark"), QString("light")}) {
         check(run("theme", {theme})["ok"].toBool(), "theme " + theme);
-        for (const char *page : {"data", "compounds", "compare"}) {
-            if (!run("view", {page})["ok"].toBool()) continue;
+        for (const char *page : {"data", "compounds", "compare"}) {   // the example has every page
+            const bool opened = run("view", {page})["ok"].toBool();
+            check(opened, QString("view ") + page);
+            if (!opened) continue;
             covered(QString("example, ") + page);
             check(rows(run("table")) > 0, QString("table on ") + page);
             shot(theme + "-example-" + page);
@@ -130,6 +138,9 @@ int main(int argc, char **argv) {
     check(o["samples"].toArray().size() == 2 && o["sample_shown"].toString() == "heated", "made: a sample from it");
     covered("two samples");
     check(run("sample", {"1"})["sample_shown"].toString() == "Test powder", "sample by number");
+    o = run("move", {QString::number(docRow) + "," + QString::number(docRow), "heated"});
+    check(!o["ok"].toBool() && o["error"].toString().contains("twice") && run("state")["samples"].toArray()[0].toObject()["measurements"].toInt() == 2,
+          "move: a row given twice is refused, nothing moved");
     o = run("move", {QString::number(docRow), "heated"});
     check(o["samples"].toArray()[1].toObject()["measurements"].toInt() == 1, "move: a row to another sample");
     run("sample", {"heated"});
@@ -147,12 +158,82 @@ int main(int argc, char **argv) {
     check(QFile::exists(run("export", {"result.json"})["file"].toString()), "export");
     o = run("export", {"result.json"});
     check(!o["ok"].toBool() && o["choices"].toArray().size() == 1, "an existing file: a question");
+    check(run("export", {"result.json", "--replace"})["ok"].toBool(), "export --replace");
+    check(QDir(tmp.path()).entryList({".result.json*"}, QDir::Files | QDir::Hidden).isEmpty(), "export: no temporary file left");
+#ifdef Q_OS_UNIX
+    QFile::link(tmp.filePath("nowhere.json"), tmp.filePath("link.json"));   // a link to a file that is not there
+    o = run("export", {"link.json"});
+    check(!o["ok"].toBool() && !QFileInfo::exists(tmp.filePath("nowhere.json")), "export to a link is refused: " + o["error"].toString());
+    check(!run("export", {"link.json", "--replace"})["ok"].toBool() && !QFileInfo::exists(tmp.filePath("nowhere.json")), "also with --replace");
+#endif
     check(!run("save")["ok"].toBool(), "save without a name: which file?");
     check(run("save", {"test.lmproj"})["file"].toString() == tmp.filePath("test.lmproj") && !run("state")["unsaved"].toBool(), "save as");
     check(QFile::exists(run("send", {"test.lmsample"})["file"].toString()), "send");
     run("composition", {"none"});
     o = run("open", {"example"});
     check(!o["ok"].toBool() && o["choices"].toArray().last().toString() == "open example --discard", "unsaved changes: save or discard");
+    write(tmp.filePath("broken.lmproj"), "not a project");
+    o = run("open", {"broken.lmproj", "--discard"});
+    check(!o["ok"].toBool() && run("state")["unsaved"].toBool() && run("state")["sample"].toString() == "Test powder", "a file that cannot be opened: the unsaved mark stays");
+
+    // a dialog closed from outside, and a command in the same breath: refused until the window action has returned
+    QAction *compose = nullptr;
+    for (QMenu *m : w.menuBar()->findChildren<QMenu *>())
+        for (QAction *x : m->actions()) if (x->text().remove('&').startsWith("Expected composition")) compose = x;
+    QLocalSocket client;
+    client.connectToServer(materialsSocketName());
+    check(client.waitForConnected(3000), "a client connects");
+    const QByteArray req = QJsonDocument(QJsonObject{{"cmd", "close"}}).toJson(QJsonDocument::Compact) + '\n' +
+                           QJsonDocument(QJsonObject{{"cmd", "new"}, {"args", QJsonArray{"other", "--discard"}}}).toJson(QJsonDocument::Compact) + '\n';
+    QTimer watch;   // runs inside the dialog's own event loop
+    QObject::connect(&watch, &QTimer::timeout, [&] { if (QApplication::activeModalWidget()) watch.stop(), client.write(req), client.flush(); });
+    watch.start(20);
+    QTimer::singleShot(0, compose, &QAction::trigger);
+    QElapsedTimer waited;
+    waited.start();
+    QList<QByteArray> answers;
+    while (answers.size() < 2 && waited.elapsed() < 10000) {
+        QApplication::processEvents(QEventLoop::AllEvents, 20);
+        while (client.canReadLine()) answers << client.readLine();
+    }
+    const QJsonObject closed = QJsonDocument::fromJson(answers.value(0)).object(), after = QJsonDocument::fromJson(answers.value(1)).object();
+    check(compose && closed["ok"].toBool(), "close: the dialog is closed");
+    check(!after["ok"].toBool() && after["error"].toString() == "busy", "then busy until the window action has returned: " + after["error"].toString());
+    check(run("state")["sample"].toString() == "Test powder" && run("composition")["ok"].toBool(), "afterwards: commands again, the sample kept");
+    client.disconnectFromServer();
+
+    // quit asked: refused changes meanwhile; dropped by a dialog, and state says why
+    auto *box = new QMessageBox(QMessageBox::NoIcon, "x", "x", QMessageBox::Close, &w);
+    box->setModal(true);
+    check(run("quit", {"--discard"})["closing"].toBool(), "quit: closing");
+    box->show();   // before the window closes
+    o = run("composition", {"LiFePO4 100"});
+    check(!o["ok"].toBool() && o["error"].toString() == "closing" && run("state")["unsaved"].toBool(), "while closing: changes are refused");
+    waited.restart();
+    while (run("state")["quit"].toString().isEmpty() && waited.elapsed() < 5000) QApplication::processEvents(QEventLoop::AllEvents, 20);
+    check(w.isVisible() && run("state")["quit"].toString().contains("dialog"), "a quit dropped by a dialog: state says why: " + run("state")["quit"].toString());
+    check(run("close")["ok"].toBool(), "close the box");
+    delete box;
+    QApplication::processEvents();
+
+    // connections: eight at once, the ninth is turned away
+    {
+        std::vector<std::unique_ptr<QLocalSocket>> many;
+        for (int i = 0; i < 8; ++i) {
+            many.push_back(std::make_unique<QLocalSocket>());
+            many.back()->connectToServer(materialsSocketName());
+            many.back()->waitForConnected(3000);
+        }
+        for (int i = 0; i < 20; ++i) QApplication::processEvents(QEventLoop::AllEvents, 20);
+        QLocalSocket ninth;
+        ninth.connectToServer(materialsSocketName());
+        ninth.waitForConnected(3000);
+        waited.restart();
+        while (!ninth.canReadLine() && waited.elapsed() < 5000) QApplication::processEvents(QEventLoop::AllEvents, 20);
+        check(QJsonDocument::fromJson(ninth.readLine()).object()["error"].toString().startsWith("Too many"), "a ninth connection is turned away");
+        for (auto &m : many) m->disconnectFromServer();
+    }
+    for (int i = 0; i < 20; ++i) QApplication::processEvents(QEventLoop::AllEvents, 20);
     o = run("open", {"test.lmproj", "--discard"});
     check(o["sample"].toString() == "Test powder" && o["samples"].toArray().size() == 2, "open the project again");
     check(run("open", {"test.lmsample"})["sample"].toString() == "Test powder", "open the sent sample");
@@ -161,7 +242,8 @@ int main(int argc, char **argv) {
     check(run("open", {"test.lmsample", "--continue"})["ok"].toBool(), "continue with that copy");
     check(!run("search", {"LiFePO4"})["ok"].toBool(), "the open database: only with --online");
     check(run("references")["ok"].toBool(), "references");
-    check(run("quit")["ok"].toBool(), "quit");
+    o = shell({"quit"});
+    check(code == 0 && o["closing"].toBool(), "quit (librematerials-cli): closing");
     QElapsedTimer t;
     t.start();
     while (w.isVisible() && t.elapsed() < 3000) QApplication::processEvents(QEventLoop::AllEvents, 20);
