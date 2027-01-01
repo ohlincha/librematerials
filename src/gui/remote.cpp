@@ -12,6 +12,7 @@
 #include <QLocalServer>
 #include <QThread>
 #include <QtWidgets>
+#include <QDeadlineTimer>
 #include <QRandomGenerator>
 #include <algorithm>
 #include <cerrno>
@@ -156,10 +157,14 @@ static bool writeAll(int fd, const QByteArray &data) {
 // was made with, and that file is then put at f's name. replace: rename(2), which replaces a link at f, never follows it.
 // Else link(2), which fails when the name is taken (also by a link); where there are no hard links (a FAT stick) the data
 // are written into f made new (O_EXCL: also refused when a link is there).
+// In a folder others may write to, another program could put its own file at the temporary name before it is moved: after
+// the move the file at f must be the very file written (same device and inode; on Windows same volume and file index),
+// else nothing is removed and the answer says so.
 bool Remote::place(const QString &f, bool replace, const QByteArray &data, QString *why) {
     const QFileInfo fi(f);
     const QString stem = fi.absolutePath() + u("/.") + fi.fileName() + QLatin1Char('.');
     const auto exists = [&] { *why = u("%1 exists. Replace it?").arg(f); return false; };
+    const auto changed = [&] { *why = u("Not written: the file was changed by another program"); return false; };
 #ifdef Q_OS_WIN
     // MoveFileEx puts the file made here at the name; with REPLACE_EXISTING a link there is replaced itself, not its target.
     // The file is made with our own handle (CREATE_NEW: never an existing name) and that handle is closed before the move:
@@ -181,15 +186,28 @@ bool Remote::place(const QString &f, bool replace, const QByteArray &data, QStri
         done += n;
     }
     written = written && FlushFileBuffers(h);
+    BY_HANDLE_FILE_INFORMATION mine{};   // which file it is: compared with the one at the name after the move
+    written = written && GetFileInformationByHandle(h, &mine);
     written = CloseHandle(h) && written;   // closed before the move, also when writing failed
     if (!written) { DeleteFileW(at.c_str()); return *why = u("Not written: ") + f, false; }
-    if (MoveFileExW(at.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0))) return true;
+    if (MoveFileExW(at.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0))) {
+        // the name itself (a link there is not followed), opened for its attributes only: no other program is kept out
+        const HANDLE t = CreateFileW(to.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                     FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+        BY_HANDLE_FILE_INFORMATION now{};
+        const bool same = t != INVALID_HANDLE_VALUE && GetFileInformationByHandle(t, &now) && now.dwVolumeSerialNumber == mine.dwVolumeSerialNumber &&
+                          now.nFileIndexHigh == mine.nFileIndexHigh && now.nFileIndexLow == mine.nFileIndexLow;
+        if (t != INVALID_HANDLE_VALUE) CloseHandle(t);
+        return same || changed();
+    }
     const DWORD e = GetLastError();
     DeleteFileW(at.c_str());
     if (!replace && (e == ERROR_ALREADY_EXISTS || e == ERROR_FILE_EXISTS)) return exists();
     *why = u("Not written: ") + f;
     return false;
 #else
+    // is the file at the name p still the one open as s (compared by device and inode; a link at p is not followed)?
+    const auto same = [](const QByteArray &p, const struct stat &s) { struct stat now; return ::lstat(p.constData(), &now) == 0 && now.st_dev == s.st_dev && now.st_ino == s.st_ino; };
     QByteArray at;
     int fd = -1;
     for (int i = 0; i < 100 && fd < 0; ++i) {
@@ -198,32 +216,47 @@ bool Remote::place(const QString &f, bool replace, const QByteArray &data, QStri
         if (fd < 0 && errno != EEXIST) break;
     }
     if (fd < 0) return *why = QString::fromLocal8Bit(std::strerror(errno)), false;
+    struct stat mine;   // the file written: kept open until it is known to be at f
+    if (::fstat(fd, &mine) != 0) { const int e = errno; ::close(fd), ::unlink(at.constData()); return *why = QString::fromLocal8Bit(std::strerror(e)), false; }
     const QByteArray to = QFile::encodeName(f);
     // the mode it gets: that of the file replaced (a private file stays private), else the usual one (0666 less the umask)
     mode_t mode = 0;
     struct stat old;
     if (replace && ::lstat(to.constData(), &old) == 0 && S_ISREG(old.st_mode)) mode = old.st_mode & 07777;
     else mode = 0666 & ~kUmask;
-    // a drive without POSIX modes (FAT, exFAT, some network drives) refuses fchmod: the file is written all the same
-    const bool written = writeAll(fd, data) && (::fchmod(fd, mode) == 0 || errno == EPERM || errno == EOPNOTSUPP || errno == ENOTSUP || errno == ENOSYS);
-    ::close(fd);
+    // a drive without modes (FAT, exFAT, some network drives) refuses fchmod: the file is written all the same
+    const auto modeSet = [&] { return ::fchmod(fd, mode) == 0 || errno == EPERM || errno == EOPNOTSUPP || errno == ENOTSUP || errno == ENOSYS; };
+    const bool written = writeAll(fd, data) && modeSet();
     bool done = false;
     int err = 0;
     if (written) {
         done = (replace ? ::rename(at.constData(), to.constData()) : ::link(at.constData(), to.constData())) == 0;
         err = errno;
     }
-    if (!done || !replace) ::unlink(at.constData());   // (renamed: gone already)
+    if (done) {
+        const bool ours = same(to, mine);
+        if (ours && !replace) ::unlink(at.constData());   // the second name of the file written (renamed: gone already)
+        ::close(fd);
+        return ours || changed();   // another file at f: it is left as it is, and so is the temporary name
+    }
+    if (same(at, mine)) ::unlink(at.constData());   // only the file written, never one put there by another program
+    ::close(fd);
     if (!written) return *why = u("Not written: ") + f, false;
-    if (done) return true;
     if (err == EEXIST) return exists();
     if (replace) return *why = QString::fromLocal8Bit(std::strerror(err)), false;
-    const int out = ::open(to.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0666);   // no hard links here
+    // only where the drive has no hard links; any other failure of link(2) is said as it is
+    if (err != EPERM && err != ENOTSUP && err != EOPNOTSUPP && err != ENOSYS && err != EXDEV && err != EMLINK) return *why = QString::fromLocal8Bit(std::strerror(err)), false;
+    const int out = ::open(to.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0666);
     if (out < 0) return errno == EEXIST ? exists() : (*why = QString::fromLocal8Bit(std::strerror(errno)), false);
-    done = writeAll(out, data);
+    struct stat made;
+    const bool known = ::fstat(out, &made) == 0;
+    done = known && writeAll(out, data);
+    // a failed write: f removed only while it is still the file made here (another program may have put its own there)
+    if (!done && known && same(to, made)) ::unlink(to.constData());
+    const bool ours = done && same(to, made);
     ::close(out);
-    if (!done) ::unlink(to.constData()), *why = u("Not written: ") + f;
-    return done;
+    if (!done) return *why = u("Not written: ") + f, false;
+    return ours || changed();
 #endif
 }
 
@@ -764,6 +797,21 @@ static void send(QLocalSocket *s, const QJsonObject &o) {
 static constexpr qint64 kLongest = 1 << 20;   // bytes of one command
 static constexpr int kClients = 8;            // connections at once
 static constexpr int kWaitMs = 10000;         // for a whole command: else the connection is dropped
+
+// The clock of a connection: its timer drops the connection at the end, and read() checks the same monotonic end before
+// it takes a complete command (when the window was held up, a readyRead may be handled before the overdue timer).
+static void clockOn(QLocalSocket *s) {
+    if (auto *t = s->findChild<QTimer *>(u("wait"))) t->start(kWaitMs);
+    s->setProperty("deadline", QDeadlineTimer(kWaitMs, Qt::PreciseTimer).deadlineNSecs());
+}
+static void clockOff(QLocalSocket *s) {
+    if (auto *t = s->findChild<QTimer *>(u("wait"))) t->stop();
+    s->setProperty("deadline", QVariant());
+}
+static bool late(const QLocalSocket *s) {
+    const QVariant d = s->property("deadline");
+    return d.isValid() && QDeadlineTimer::current(Qt::PreciseTimer).deadlineNSecs() >= d.toLongLong();
+}
 Remote::~Remote() {
     if (server_) server_->close();   // the socket goes before the lock is let go
 }
@@ -834,7 +882,7 @@ bool Remote::listen(QString *why) {
                 wait->setSingleShot(true);
                 wait->setTimerType(Qt::PreciseTimer);   // a coarse timer may fire up to 5 % early: a command in time would be dropped
                 connect(wait, &QTimer::timeout, s, [s] { s->abort(); });
-                wait->start(kWaitMs);
+                clockOn(s);
                 connect(s, &QLocalSocket::readyRead, this, [this, s] { read(s); });
                 read(s);
             }
@@ -860,7 +908,8 @@ void Remote::read(QLocalSocket *s) {
     auto *wait = s->findChild<QTimer *>(u("wait"));
     bool answered = false;
     while (there && s->canReadLine()) {
-        if (wait) wait->stop();
+        if (late(s)) return s->abort();   // as the timer would have done
+        clockOff(s);
         answered = true;
         QJsonParseError e;
         const auto d = QJsonDocument::fromJson(s->readLine(), &e);
@@ -872,7 +921,7 @@ void Remote::read(QLocalSocket *s) {
         send(s, o);
     }
     // the next command in time: from this connection's own state (a command of another one carried out meanwhile does not matter)
-    if (there && wait && answered && s->property("inCommand").toInt() == 0) wait->start(kWaitMs);
+    if (there && wait && answered && s->property("inCommand").toInt() == 0) clockOn(s);
 }
 
 void Remote::bind() {
