@@ -3,11 +3,15 @@
 // opened on another computer (Windows, macOS, Linux). Opening unpacks it to a folder next to the file.
 #include "core/samplemodel.h"
 
+class QIODevice;
+
 namespace lm {
 
 // missing: files the project names that are not there (left out, and still named in the project)
 // notes: what the sender should know (an AZtec project holds all its samples; its pictures are not included)
 bool packSample(const Material &m, const QString &path, QStringList *missing, QString *error, QStringList *notes = nullptr);
+// the same into out (open for writing)
+bool packSample(const Material &m, QIODevice *out, QStringList *missing, QString *error, QStringList *notes = nullptr);
 
 // where a packed file unpacks: "<name>" next to it, or in fallbackDir when that folder cannot be written
 QString unpackFolder(const QString &packed, const QString &fallbackDir);

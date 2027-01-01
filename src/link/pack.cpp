@@ -38,7 +38,7 @@ quint32 crc32(const QByteArray &d) {
 
 class ZipWriter {
 public:
-    explicit ZipWriter(QSaveFile *f) : f_(f) {}
+    explicit ZipWriter(QIODevice *f) : f_(f) {}
     bool add(const QString &name, const QByteArray &data) {
         const QByteArray n = name.toUtf8();
         QByteArray z = qCompress(data, 6);   // 4 bytes length, zlib header (2), raw deflate, Adler-32 (4)
@@ -70,7 +70,7 @@ private:
     static void put16(QByteArray &b, quint16 v) { b += char(v & 0xFF), b += char(v >> 8); }
     static void put32(QByteArray &b, quint32 v) { put16(b, quint16(v & 0xFFFF)), put16(b, quint16(v >> 16)); }
     bool write(const QByteArray &b) { return f_->write(b) == b.size(); }
-    QSaveFile *f_;
+    QIODevice *f_;
     QByteArray central_;
     int count_ = 0;
     qint64 total_ = 0;
@@ -117,9 +117,14 @@ QString safeName(const QString &name) {
     return n.isEmpty() ? QStringLiteral("_") : n;
 }
 
-bool packSample(const Material &m, const QString &path, QStringList *missing, QString *error, QStringList *notes) {
-    QSaveFile out(path);
-    if (!out.open(QIODevice::WriteOnly)) return fail(error, out.errorString());
+// a write to out that failed (a file), else empty
+static QString failedWrite(const QIODevice &out) {
+    const auto *f = qobject_cast<const QFileDevice *>(&out);
+    return f && f->error() != QFileDevice::NoError ? f->errorString() : QString();
+}
+
+bool packSample(const Material &m, QIODevice *device, QStringList *missing, QString *error, QStringList *notes) {
+    QIODevice &out = *device;
     ZipWriter zip(&out);
     Material copy = m;
     int k = 0;
@@ -179,7 +184,7 @@ bool packSample(const Material &m, const QString &path, QStringList *missing, QS
                     bool ok = add(x.file);
                     for (QString &side : x.sidecars) ok = ok && add(side);
                     if (!broken.isEmpty()) return fail(error, QStringLiteral("%1 could not be read completely").arg(broken));
-                    if (!ok) return fail(error, out.error() != QFileDevice::NoError ? out.errorString() : QStringLiteral("the data are too large for one file to send (at most 256 MB together, 128 MB each, 4000 files)"));
+                    if (!ok) return fail(error, !failedWrite(out).isEmpty() ? failedWrite(out) : QStringLiteral("the data are too large for one file to send (at most 256 MB together, 128 MB each, 4000 files)"));
                     done[source] = qMakePair(x.file, x.sidecars);
                 }
     for (int i = 0; i < copy.structures.size(); ++i) {   // the sample's own reference structures
@@ -192,7 +197,14 @@ bool packSample(const Material &m, const QString &path, QStringList *missing, QS
         else copy.structures[i] = n;
     }
     if (!zip.add(QLatin1String(kProject), QJsonDocument(toJson(copy, QString())).toJson(QJsonDocument::Indented)) || !zip.finish())
-        return fail(error, out.error() != QFileDevice::NoError ? out.errorString() : QStringLiteral("the data are too large for one file to send (at most 256 MB together, 128 MB each, 4000 files)"));
+        return fail(error, !failedWrite(out).isEmpty() ? failedWrite(out) : QStringLiteral("the data are too large for one file to send (at most 256 MB together, 128 MB each, 4000 files)"));
+    return true;
+}
+
+bool packSample(const Material &m, const QString &path, QStringList *missing, QString *error, QStringList *notes) {
+    QSaveFile out(path);
+    if (!out.open(QIODevice::WriteOnly)) return fail(error, out.errorString());
+    if (!packSample(m, &out, missing, error, notes)) return false;
     if (!out.commit()) return fail(error, out.errorString());
     return true;
 }

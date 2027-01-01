@@ -190,13 +190,17 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
     return m;
 }
 
+QByteArray projectData(const Material &m, const QString &path) {
+    return QJsonDocument(toJson(m, QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented);
+}
+
 bool saveProject(const Material &m, const QString &path, QString *error) {
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) {
         if (error) *error = f.errorString();
         return false;
     }
-    f.write(QJsonDocument(toJson(m, QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented));
+    f.write(projectData(m, path));
     if (!f.commit()) {
         if (error) *error = f.errorString();
         return false;

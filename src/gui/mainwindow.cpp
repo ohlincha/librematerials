@@ -21,6 +21,7 @@
 #include <QResizeEvent>
 #include <QFile>
 #include <QFileDialog>
+#include <QBuffer>
 #include <QSaveFile>
 #include <QInputDialog>
 #include <QJsonDocument>
@@ -619,9 +620,11 @@ bool MainWindow::save(bool askName) {
     return saveTo(path);
 }
 
-bool MainWindow::saveTo(const QString &path, const QString &writeAt) {
+bool MainWindow::saveTo(const QString &path, const Put &put) {
     QString err;
-    if (!saveProject(m_material, writeAt.isEmpty() ? path : writeAt, &err)) {
+    if (put) {
+        if (!put(projectData(m_material, path))) return false;
+    } else if (!saveProject(m_material, path, &err)) {
         warn(QStringLiteral("Save"), QStringLiteral("Not saved: %1").arg(err));
         return false;
     }
@@ -1172,16 +1175,19 @@ bool MainWindow::openAny(const QString &path, int again) {
     return true;
 }
 
-bool MainWindow::sendCopy(const QString &path, const QString &writeAt) {
+bool MainWindow::sendCopy(const QString &path, const Put &put) {
     QStringList missing;
     QString err;
     QStringList notes;
-    if (!packSample(m_material, writeAt.isEmpty() ? path : writeAt, &missing, &err, &notes)) {
+    QBuffer packed;
+    packed.open(QIODevice::WriteOnly);
+    if (put ? !packSample(m_material, &packed, &missing, &err, &notes) : !packSample(m_material, path, &missing, &err, &notes)) {
         warn(QStringLiteral("Make a copy to send"), QStringLiteral("Not made: %1").arg(err));
         return false;
     }
+    if (put && !put(packed.data())) return false;
     m_status->setText(QStringLiteral("%1 (%2 MB) holds the sample and its data%3")
-                          .arg(QDir::toNativeSeparators(path)).arg(QFileInfo(writeAt.isEmpty() ? path : writeAt).size() / 1e6, 0, 'f', 1)
+                          .arg(QDir::toNativeSeparators(path)).arg((put ? packed.size() : QFileInfo(path).size()) / 1e6, 0, 'f', 1)
                           .arg(missing.isEmpty() ? QString() : QStringLiteral("; %1 file(s) were not found and are left out").arg(missing.size())));
     if (!notes.isEmpty() && m_said) m_status->setText(m_status->text() + QStringLiteral(" · ") + notes.join(QStringLiteral(" · ")));
     else if (!notes.isEmpty()) QMessageBox::information(this, QStringLiteral("Make a copy to send"), notes.join(QStringLiteral("\n\n")));
@@ -1213,14 +1219,16 @@ QJsonObject MainWindow::resultsObject() const {
     return o;
 }
 
-bool MainWindow::exportResults(const QString &path, const QString &writeAt) {
+bool MainWindow::exportResults(const QString &path, const Put &put) {
     if (m_material.components.isEmpty()) return false;
     const auto ms = stageMeasurements();
     const Combined c = combine(compoundRows(m_preset, ms), int(m_preset.compounds.size()), m_material.composition, ms);
     const QString stage = m_material.components[m_component].stages.value(m_stage).name;
-    QSaveFile f(writeAt.isEmpty() ? path : writeAt);
-    return f.open(QIODevice::WriteOnly) &&
-           f.write(path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) ? QJsonDocument(resultsObject()).toJson() : (m_material.name + QStringLiteral(" · ") + stage + QStringLiteral("\n\n") + combinedText(c)).toUtf8()) > 0 && f.commit();
+    const QByteArray data = path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) ? QJsonDocument(resultsObject()).toJson()
+                                                                                     : (m_material.name + QStringLiteral(" · ") + stage + QStringLiteral("\n\n") + combinedText(c)).toUtf8();
+    if (put) return put(data);
+    QSaveFile f(path);
+    return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit();
 }
 
 void MainWindow::sendDialog() {

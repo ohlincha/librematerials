@@ -9,6 +9,8 @@
 #include <QJsonObject>
 #include <QMainWindow>
 
+#include <functional>
+
 class QLabel;
 class QMenu;
 class QPushButton;
@@ -27,15 +29,18 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    // put: the bytes are handed to it instead of being written to the path (the remote writes them; remote.cpp place()).
+    // false from put: nothing is said, the caller says why
+    using Put = std::function<bool(const QByteArray &)>;
     void editComposition();                   // what the user expects, weight %
-    bool exportResults(const QString &path, const QString &writeAt = {});  // .json, else plain text: the sample shown; the bytes to writeAt if given
+    bool exportResults(const QString &path, const Put &put = {});  // .json, else plain text: the sample shown
     void showExample();                       // the offline simulator: the example sample
     bool openProject(const QString &path);    // false: an error was shown
     enum View { Table, Compounds, Compare };
     void setView(int page);
     bool openAny(const QString &path, int again = 0);   // a project, or a sample sent as one file (unpacked first). Opened
                                                         // before: 0 ask, 1 continue with that copy, 2 a new copy
-    bool sendCopy(const QString &path, const QString &writeAt = {});       // the sample and its data in one file
+    bool sendCopy(const QString &path, const Put &put = {});       // the sample and its data in one file
     void addFiles(const QStringList &files);  // to the shown sample
     void importFolder(const QString &folder); // new sample from this folder (asks for confirmation)
     Remote *remote() const { return m_remote; }   // commands from outside (remote.h)
@@ -48,7 +53,7 @@ private:
     void importRows(const QString &folder, QVector<lm::ImportRow> rows, const QString &name, const QString &chemistry);
     void startSample(const QString &name, const QString &chemistry);
     void addMadeFrom(const QString &name, const QString &what, const QString &with, const QVector<int> &others);
-    bool saveTo(const QString &path, const QString &writeAt = {});   // writeAt: the bytes go there first (the caller renames it to path)
+    bool saveTo(const QString &path, const Put &put = {});   // the project becomes path's only when written
     void removeRow(int row);
     QString openedBefore(const QString &sample) const;   // the folder a sent sample was unpacked to before; empty: never
     QJsonObject resultsObject() const;                   // the shown sample's combined result, as exported

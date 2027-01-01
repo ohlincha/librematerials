@@ -22,6 +22,10 @@
 #include <memory>
 #include <vector>
 #include <cstdio>
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 static int failed = 0;
 static void check(bool ok, const QString &what) {
@@ -68,6 +72,27 @@ int main(int argc, char **argv) {
         QString no;
         check(!second.remote()->listen(&no) && no.contains("opened first"), "a second window is refused: " + no);
     }
+#ifdef Q_OS_UNIX
+    {   // the socket's folder: a folder (not a link), this user's, nobody else may do anything in it
+        const QString dir = QFileInfo(materialsSocketName()).absolutePath();
+        struct stat st;
+        check(dir.endsWith("librematerials-" + QString::number(::getuid())) && ::lstat(QFile::encodeName(dir).constData(), &st) == 0 && S_ISDIR(st.st_mode) &&
+              st.st_uid == ::getuid() && (st.st_mode & 077) == 0, "the socket is in a private folder of the user: " + materialsSocketName());
+        const QByteArray name = qgetenv("LIBREMATERIALS_REMOTE");
+        QDir(tmp.path()).mkpath("open/sub"), QDir(tmp.path()).mkpath("private");
+        QFile::setPermissions(tmp.filePath("open"), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner | QFileDevice::ReadGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther | QFileDevice::ExeOther);
+        QFile::setPermissions(tmp.filePath("private"), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        check(QFile::link(tmp.filePath("open/sub"), tmp.filePath("private/link")) && QFileInfo(tmp.filePath("private/link")).isSymLink() &&
+              QFileInfo(tmp.filePath("private/link")).canonicalFilePath() == QFileInfo(tmp.filePath("open/sub")).canonicalFilePath(), "the link private/link leads to open/sub");
+        qputenv("LIBREMATERIALS_REMOTE", QFile::encodeName(tmp.filePath("open/sock")));
+        check(materialsSocketName().isEmpty(), "an existing folder others may read is refused");
+        qputenv("LIBREMATERIALS_REMOTE", QFile::encodeName(tmp.filePath("private/link/../sock")));   // checked as private/, it would be open/
+        check(materialsSocketName().isEmpty(), "a link and .. out of the private folder are refused: " + materialsSocketName());
+        qputenv("LIBREMATERIALS_REMOTE", QFile::encodeName(tmp.filePath("private/sock")));
+        check(materialsSocketName() == QFileInfo(tmp.filePath("private")).canonicalFilePath() + "/sock", "a private folder: the socket in it " + materialsSocketName());
+        qputenv("LIBREMATERIALS_REMOTE", name);
+    }
+#endif
     const auto run = [&](const QString &cmd, const QStringList &a = {}) {
         const QJsonObject o = r.handle({{"cmd", cmd}, {"args", QJsonArray::fromStringList(a)}, {"cwd", tmp.path()}});
         QApplication::processEvents();
@@ -156,6 +181,17 @@ int main(int argc, char **argv) {
 
     // files
     check(QFile::exists(run("export", {"result.json"})["file"].toString()), "export");
+#ifdef Q_OS_UNIX
+    {   // a new file gets the usual mode (0666 less the umask); a file replaced keeps its own (a private one stays private)
+        struct stat st;
+        const mode_t mask = ::umask(0);
+        ::umask(mask);
+        check(::stat(QFile::encodeName(tmp.filePath("result.json")).constData(), &st) == 0 && (st.st_mode & 07777) == (0666 & ~mask), "a new file: the usual mode");
+        ::chmod(QFile::encodeName(tmp.filePath("result.json")).constData(), 0600);
+        check(run("export", {"result.json", "--replace"})["ok"].toBool() && ::stat(QFile::encodeName(tmp.filePath("result.json")).constData(), &st) == 0 && (st.st_mode & 07777) == 0600,
+              "a private file replaced stays private");
+    }
+#endif
     o = run("export", {"result.json"});
     check(!o["ok"].toBool() && o["choices"].toArray().size() == 1, "an existing file: a question");
     check(run("export", {"result.json", "--replace"})["ok"].toBool(), "export --replace");
@@ -215,6 +251,22 @@ int main(int argc, char **argv) {
     check(run("close")["ok"].toBool(), "close the box");
     delete box;
     QApplication::processEvents();
+
+    {   // the 10 s for a whole command run on over parts of it: a sender of a byte now and then is dropped all the same
+        QLocalSocket slow;
+        slow.connectToServer(materialsSocketName());
+        slow.waitForConnected(3000);
+        QElapsedTimer t;
+        t.start();
+        bool at9 = false;
+        for (qint64 next = 0; slow.state() == QLocalSocket::ConnectedState && t.elapsed() < 15000;) {
+            if (t.elapsed() >= next) slow.write(next ? " " : "{\"cmd\":"), slow.flush(), next += 2000;
+            QApplication::processEvents(QEventLoop::AllEvents, 20);
+            if (t.elapsed() >= 9700 && t.elapsed() < 9950) at9 = at9 || slow.state() == QLocalSocket::ConnectedState;
+        }
+        check(at9 && slow.state() != QLocalSocket::ConnectedState && t.elapsed() < 12000, QString("a command in parts is dropped after 10 s (%1 ms)").arg(t.elapsed()));
+    }
+    for (int i = 0; i < 20; ++i) QApplication::processEvents(QEventLoop::AllEvents, 20);
 
     // connections: eight at once, the ninth is turned away
     {

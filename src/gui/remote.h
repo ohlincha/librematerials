@@ -1,7 +1,9 @@
 #pragma once
-// Driving the window from outside: librematerials-cli --remote COMMAND [arguments], for people, scripts and AI agents. Local
-// socket (same user, same computer; remotename.h): on Unix in a private folder of the user, on Windows the pipe
-// librematerials-<user>; $LIBREMATERIALS_REMOTE names it otherwise. One JSON object per line:
+// Driving the window from outside: librematerials-cli --remote COMMAND [arguments], for people, scripts and AI agents.
+// The window listens from the start on a local socket of this user (same computer): in a private folder of the user on Linux and
+// macOS, a pipe for this user only on Windows (remotename.h); $LIBREMATERIALS_REMOTE names another. Only the window opened first
+// listens (it holds a lock as long as it lives). At most 8 connections at once; a command must arrive whole within 10 s. One JSON
+// object per line:
 //   {"cmd":"select","args":["2"],"cwd":"/data"}  ->  {"ok":true,...}   or {"ok":false,"error":"...","choices":["..."]}
 // commands() is the one list of actions. bind() names the commands of every control (property "commands"); uncovered() lists the
 // controls without one, and the window test fails when there are any.
@@ -38,8 +40,8 @@ protected:
 
 private:
     bool busy();   // a window action is still in a dialog's event loop, or a dialog it showed is open
-    // f written new (beside it, then renamed: never over a file that appeared meanwhile), or over it with replace; false: why
-    static bool place(const QString &f, bool replace, const std::function<bool(const QString &at)> &write, QString *why);
+    // writes data to f, never through a link: replaced atomically with replace, else made new (never over a file that appeared meanwhile)
+    static bool place(const QString &f, bool replace, const QByteArray &data, QString *why);
     void add(const char *name, const char *args, const char *help, const char *example, Run run);
     void addSample();   // new, open, import, save, export, send, the composition
     void addTable();    // the table of measurements, its rows and their menu
