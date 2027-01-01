@@ -21,7 +21,7 @@ Measurement summariseEds(const QString &path, const QString &sample, const QVect
     QVector<const eds::Spectrum *> v;   // the quick previews AZtec takes with each image are left out when there are others
     for (const auto *s : all) if (s->name != QLatin1String("Preview spectrum")) v << s;
     if (v.isEmpty()) v = all;
-    struct Range { double lo = INFINITY, hi = -INFINITY, sum = 0, sq = 0; int n = 0; };
+    struct Range { double lo = INFINITY, hi = -INFINITY, sum = 0; int n = 0; };
     QMap<QString, Range> w;
     QStringList labelled;
     int quantified = 0;
@@ -30,7 +30,7 @@ Measurement summariseEds(const QString &path, const QString &sample, const QVect
         quantified += !s->quant.isEmpty();
         for (const auto &q : s->quant) {
             Range &r = w[q.element];
-            r.lo = std::min(r.lo, q.weight), r.hi = std::max(r.hi, q.weight), r.sum += q.weight, r.sq += q.weight * q.weight, ++r.n;
+            r.lo = std::min(r.lo, q.weight), r.hi = std::max(r.hi, q.weight), r.sum += q.weight, ++r.n;
         }
     }
     QStringList order = w.keys(), text;

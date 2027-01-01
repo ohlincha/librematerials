@@ -51,7 +51,7 @@ Measurement fromRun(const thermal::Run &run, const thermal::TgaSettings &st) {
             if (r.massPct[i] < r.massPct[lo]) lo = i;
             if (r.massPct[i] - r.massPct[lo] > best) best = r.massPct[i] - r.massPct[lo], from = lo, to = i;
         }
-        if (from >= 0 && best >= kMinGainPct) {
+        if (from >= 0 && kw * best >= kMinGainPct) {
             d.gainPct = kw * best;
             // where the rise reaches 5 %, half and 95 % of itself (the lowest and highest points lie in the noise)
             auto at = [&](double share) {
