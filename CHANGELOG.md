@@ -1,4 +1,4 @@
-# Unreleased
+# 0.2.3 (1 January 2027)
 
 - Driven from outside, as the other programs now: an absolute `LIBREMATERIALS_REMOTE` is checked with links and `..` resolved;
   files are written through the program's own new file beside the target (never through a link, fsync), a replaced file keeps

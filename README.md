@@ -4,7 +4,7 @@
 analysed by the code of its own Libre program and gives one row with what it found. Analysis only; it controls no
 instrument.
 
-**Latest release: [0.2.2](https://github.com/ohlincha/librematerials/releases/latest)** (2026-12-30): driven from outside: `librematerials-cli --remote` does everything the window does. [All versions](CHANGELOG.md)
+**Latest release: [0.2.3](https://github.com/ohlincha/librematerials/releases/latest)** (2027-01-01): remote control made safer (private socket folder, files never written through links, closing refuses other commands). [All versions](CHANGELOG.md)
 
 ![The example sample](docs/screenshot.png)
 
