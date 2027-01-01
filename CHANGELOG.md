@@ -1,3 +1,12 @@
+# 0.2.4 (1 January 2027)
+
+- TGA: a LibreThermal run file that gives masses in % of the dry mass (at 120 °C) is counted on the basis of the specimen as
+  weighed, for water, loss, net change, gain, residue and the evidence from them (10 mg, 2 % water, 10 % loss: 2.04 / 10.20 /
+  −8.16 became 2.00 / 10.00 / −10.00). The step list still shows LibreThermal's own numbers.
+- EDS, several spectra: the uncertainty of the mean is s/√n of each spectrum's own at.% (GUM, JCGM 100:2008, 4.2.3); it was half
+  the range over √n of the wt%, which also ignored that the normalisation varies.
+- Calculations checked against published formulas and worked examples (new tests).
+
 # 0.2.3 (1 January 2027)
 
 - Driven from outside, as the other programs now: an absolute `LIBREMATERIALS_REMOTE` is checked with links and `..` resolved;
