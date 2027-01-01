@@ -62,6 +62,11 @@ Measurement fromRun(const thermal::Run &run, const thermal::TgaSettings &st) {
         c.toT = d.toT, c.gain = d.gainPct, c.gainMidT = d.gainMidT, c.loss = 0;
         for (const TgaStepData &s : d.steps) (s.peak < 150 ? c.water : c.loss) += s.peak < 150 || (s.peak >= 200 && s.peak <= 650) ? s.lossPct : 0;
         c.net = d.residuePct - 100 + c.water;
+        // the amounts count in shares of the specimen as weighed: a run file may give % of the mass at a temperature (dry mass)
+        if (const double k = run.mass.isEmpty() ? NAN : r.refMass / run.mass.first(); std::isfinite(k) && k > 0 && std::abs(k - 1) > 1e-12) {
+            c.water *= k, c.loss *= k, c.gain *= k;
+            c.net = k * d.residuePct - 100 + c.water;
+        }
         m.conditions << Field{QStringLiteral("atmosphere"), tgaAtmosphereName(d.atmosphere)}
                      << Field{QStringLiteral("heating"), std::isfinite(g.rate)
                                                              ? QStringLiteral("%1–%2 at %3 K/min").arg(deg(g.tStart), deg(g.tEnd)).arg(g.rate, 0, 'f', 1)

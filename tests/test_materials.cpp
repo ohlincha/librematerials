@@ -389,6 +389,26 @@ void testEntered() {
     Measurement x, y;
     QString err;
     check(measureTga(f.fileName(), &x, &err) && measureTga(f.fileName(), &y, &err, "air") && x.mass.atmosphere.isEmpty() && y.mass.atmosphere == "air" && y.mass.typed && !x.mass.typed, "gas of a TGA run set by the user");
+    {   // synthetic run: 2 % water (peak 90 °C), 10 % of the weighed mass lost at 460 °C; the same run as a LibreThermal run file
+        // whose masses are % of the mass at 120 °C (dry): the amounts count in shares of the weighed specimen all the same
+        QJsonArray temp, mass;
+        QByteArray txt = "Temperature (C)\tMass (mg)\n";
+        for (int t = 30; t <= 800; ++t) {
+            const double m = 10 - 0.2 / (1 + std::exp(-(t - 90) / 8.0)) - 1.0 / (1 + std::exp(-(t - 460) / 10.0));
+            temp << t, mass << m, txt += QByteArray::number(t) + '\t' + QByteArray::number(m, 'f', 6) + '\n';
+        }
+        QFile a(d.filePath("weighed.txt"));
+        a.open(QIODevice::WriteOnly), a.write(txt), a.close();
+        const QJsonObject run{{"format", "librethermal-run"}, {"version", 1}, {"data", QJsonObject{{"temperature_C", temp}, {"mass", mass}, {"massUnit", "mg"}}},
+                              {"segments", QJsonArray()}, {"settings", QJsonObject{{"tga", QJsonObject{{"reference", "temperature"}, {"referenceTemp_C", 120}}}}}};
+        QFile b(d.filePath("dry.thermal.json"));
+        b.open(QIODevice::WriteOnly), b.write(QJsonDocument(run).toJson(QJsonDocument::Indented)), b.close();
+        Measurement w, r;
+        check(measureTga(a.fileName(), &w, &err, "inert") && measureTga(b.fileName(), &r, &err, "inert"), "TGA: the same synthetic run as text and as a run file with a dry reference");
+        check(std::abs(w.mass.water - 2) < 0.1 && std::abs(w.mass.loss - 10) < 0.2 && std::abs(w.mass.net + 10) < 0.2, "TGA: water and loss in % of the weighed mass");
+        check(std::abs(r.mass.water - w.mass.water) < 0.02 && std::abs(r.mass.loss - w.mass.loss) < 0.02 && std::abs(r.mass.net - w.mass.net) < 0.02,
+              "TGA run file with masses in % of the dry mass: water, loss and net change in % of the weighed mass, as from the text export");
+    }
 }
 
 void touch(const QTemporaryDir &d, const QStringList &files) {
