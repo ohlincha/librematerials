@@ -235,7 +235,7 @@ bool Remote::place(const QString &f, bool replace, const QByteArray &data, QStri
     }
     if (done) {
         const bool ours = same(to, mine);
-        if (ours && !replace) ::unlink(at.constData());   // the second name of the file written (renamed: gone already)
+        if (!replace && same(at, mine)) ::unlink(at.constData());   // the second name, only while it is still the file written (renamed: gone already)
         ::close(fd);
         return ours || changed();   // another file at f: it is left as it is, and so is the temporary name
     }
