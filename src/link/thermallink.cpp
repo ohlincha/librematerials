@@ -38,8 +38,12 @@ Measurement fromRun(const thermal::Run &run, const thermal::TgaSettings &st) {
         const thermal::Segment &g = run.segments[r.segment];
         d.atmosphere = atmosphereOf(g.atmosphere);
         d.fromT = g.tStart, d.toT = g.tEnd;
-        d.residuePct = r.residuePct;
-        for (const thermal::Step &s : r.steps) d.steps << TgaStepData{s.onset, s.peakT, s.endset, s.lossPct};
+        // the amounts count in shares of the specimen as weighed: a run file may give % of the mass at a temperature (dry
+        // mass); the evidence and the mass changes use the weighed basis, the conditions below show LibreThermal's numbers
+        double kw = run.mass.isEmpty() ? NAN : r.refMass / run.mass.first();
+        if (!(std::isfinite(kw) && kw > 0)) kw = 1;
+        d.residuePct = kw * r.residuePct;
+        for (const thermal::Step &s : r.steps) d.steps << TgaStepData{s.onset, s.peakT, s.endset, kw * s.lossPct};
         // the largest rise above the lowest mass before it (LibreThermal reports loss steps only)
         int lo = g.begin, from = -1, to = -1;
         double best = 0;
@@ -48,7 +52,7 @@ Measurement fromRun(const thermal::Run &run, const thermal::TgaSettings &st) {
             if (r.massPct[i] - r.massPct[lo] > best) best = r.massPct[i] - r.massPct[lo], from = lo, to = i;
         }
         if (from >= 0 && best >= kMinGainPct) {
-            d.gainPct = best;
+            d.gainPct = kw * best;
             // where the rise reaches 5 %, half and 95 % of itself (the lowest and highest points lie in the noise)
             auto at = [&](double share) {
                 for (int j = from; j <= to; ++j)
@@ -62,11 +66,6 @@ Measurement fromRun(const thermal::Run &run, const thermal::TgaSettings &st) {
         c.toT = d.toT, c.gain = d.gainPct, c.gainMidT = d.gainMidT, c.loss = 0;
         for (const TgaStepData &s : d.steps) (s.peak < 150 ? c.water : c.loss) += s.peak < 150 || (s.peak >= 200 && s.peak <= 650) ? s.lossPct : 0;
         c.net = d.residuePct - 100 + c.water;
-        // the amounts count in shares of the specimen as weighed: a run file may give % of the mass at a temperature (dry mass)
-        if (const double k = run.mass.isEmpty() ? NAN : r.refMass / run.mass.first(); std::isfinite(k) && k > 0 && std::abs(k - 1) > 1e-12) {
-            c.water *= k, c.loss *= k, c.gain *= k;
-            c.net = k * d.residuePct - 100 + c.water;
-        }
         m.conditions << Field{QStringLiteral("atmosphere"), tgaAtmosphereName(d.atmosphere)}
                      << Field{QStringLiteral("heating"), std::isfinite(g.rate)
                                                              ? QStringLiteral("%1–%2 at %3 K/min").arg(deg(g.tStart), deg(g.tEnd)).arg(g.rate, 0, 'f', 1)
@@ -78,7 +77,7 @@ Measurement fromRun(const thermal::Run &run, const thermal::TgaSettings &st) {
                                   QStringLiteral("onset %1, DTG peak %2, −%3 %").arg(deg(s.onset), deg(s.peakT)).arg(s.lossPct, 0, 'f', 1)};
         }
         if (d.gainPct > 0)
-            m.conditions << Field{QStringLiteral("mass gain"), QStringLiteral("+%1 % (%2–%3)").arg(d.gainPct, 0, 'f', 1).arg(deg(d.gainFromT), deg(d.gainToT))};
+            m.conditions << Field{QStringLiteral("mass gain"), QStringLiteral("+%1 % (%2–%3)").arg(d.gainPct / kw, 0, 'f', 1).arg(deg(d.gainFromT), deg(d.gainToT))};
         m.conditions << Field{QStringLiteral("residue"), QStringLiteral("%1 % at %2").arg(r.residuePct, 0, 'f', 1).arg(deg(g.tEnd))};
     }
     QStringList stops, warnings;

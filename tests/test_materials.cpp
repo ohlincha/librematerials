@@ -1084,15 +1084,15 @@ void testReview() {
         check(!k.composition.valid && k.notes.join(' ').contains("not used for amounts"), "review 9: the composition says the EDS was left out");
         s2.quant = {fe, al50};
         check(!summariseEds("/x/a.oip", "A", {&s1, &s2}).amounts.isEmpty(), "review 9: same elements: amounts");
-        // synthetic Fe/O spectra, 68 and 72 wt% Fe: mean 70 wt% = 40.07 at.% Fe (w/M normalised); s = 2.83, u = s/sqrt(2) = 2.0 wt%,
-        // 2.86 % of the mean: u(Fe) = 1.14 at.% (GUM 4.2.3); O: 30 ± 2.0 wt%, 6.7 %: 59.93 ± 4.00 at.%
+        // synthetic Fe/O spectra, 68 and 72 wt% Fe: mean 70 wt% = 40.07 at.% Fe (w/M normalised); each spectrum's at.% Fe is
+        // 37.84 and 42.42, s = 3.239, u = s/sqrt(2) = 2.290 at.% (GUM 4.2.3), the same for O (they add up to 100)
         eds::QuantRow fa, oa, fb, ob;
         fa.element = fb.element = "Fe", oa.element = ob.element = "O", fa.weight = 68, oa.weight = 32, fb.weight = 72, ob.weight = 28;
         s1.quant = {fa, oa}, s2.quant = {fb, ob};
         const Measurement fo = summariseEds("/x/a.oip", "A", {&s1, &s2});
         double atFe = NAN, sFe = NAN, atO = NAN, sO = NAN;
         for (const Amount &a : fo.amounts) (a.element == "Fe" ? atFe : atO) = a.at, (a.element == "Fe" ? sFe : sO) = a.s;
-        check(std::abs(atFe - 40.07) < 0.01 && std::abs(atO - 59.93) < 0.01 && std::abs(sFe - 1.145) < 0.005 && std::abs(sO - 3.995) < 0.01,
+        check(std::abs(atFe - 40.07) < 0.01 && std::abs(atO - 59.93) < 0.01 && std::abs(sFe - 2.290) < 0.005 && std::abs(sO - 2.290) < 0.005,
               "EDS: at.% from the mean wt%, u of the mean of two spectra s/sqrt(n)");
     }
     // 3: a measured phase whose amount cannot be calculated: no composition closed without it

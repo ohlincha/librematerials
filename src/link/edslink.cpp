@@ -53,11 +53,27 @@ Measurement summariseEds(const QString &path, const QString &sample, const QVect
         m.amountTodo = QStringLiteral("Quantify every spectrum with the same elements, or open the spectra one by one.");
     } else if (moles > 0) {
         m.amountWeight = Weight::WithCare, m.amountVerdict = QStringLiteral("Not checked");
+        // several spectra: the standard uncertainty of the mean, s/sqrt(n) (GUM, JCGM 100:2008, 4.2.3), of each spectrum's own
+        // at.% (its normalisation varies too, so a binary's two at.% get the same uncertainty)
+        QMap<QString, QVector<double>> atOf;
+        for (const auto *s : v) {
+            if (s->quant.isEmpty()) continue;
+            double sm = 0;
+            for (const auto &q : s->quant) sm += q.weight / massOfAtoms({{q.element, 1.0}});
+            if (sm > 0) for (const auto &q : s->quant) atOf[q.element] << 100 * q.weight / massOfAtoms({{q.element, 1.0}}) / sm;
+        }
         for (auto it = w.cbegin(); it != w.cend(); ++it) {
             const double at = 100 * it->sum / quantified / massOfAtoms({{it.key(), 1.0}}) / moles;
-            // several spectra: the standard uncertainty of their mean, s/sqrt(n) (GUM, JCGM 100:2008, 4.2.3), relative to the mean wt%
-            const double mean = it->n > 0 ? it->sum / it->n : 0, var = it->n > 1 ? std::max(0.0, (it->sq - it->n * mean * mean) / (it->n - 1)) : NAN;
-            m.amounts << Amount{it.key(), {}, at, Weight::Full, {}, false, it->n > 1 && mean > 0 ? at * std::sqrt(var / it->n) / mean : NAN};
+            const QVector<double> &x = atOf[it.key()];
+            double u = NAN;
+            if (x.size() > 1) {
+                double mean = 0, ss = 0;
+                for (double a : x) mean += a;
+                mean /= x.size();
+                for (double a : x) ss += (a - mean) * (a - mean);
+                u = std::sqrt(ss / (x.size() - 1) / x.size());
+            }
+            m.amounts << Amount{it.key(), {}, at, Weight::Full, {}, false, u};
         }
     }
     const QString where = (sample.isEmpty() ? QString() : sample + QStringLiteral(": "))
