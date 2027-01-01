@@ -21,7 +21,7 @@ Measurement summariseEds(const QString &path, const QString &sample, const QVect
     QVector<const eds::Spectrum *> v;   // the quick previews AZtec takes with each image are left out when there are others
     for (const auto *s : all) if (s->name != QLatin1String("Preview spectrum")) v << s;
     if (v.isEmpty()) v = all;
-    struct Range { double lo = INFINITY, hi = -INFINITY, sum = 0; int n = 0; };
+    struct Range { double lo = INFINITY, hi = -INFINITY, sum = 0, sq = 0; int n = 0; };
     QMap<QString, Range> w;
     QStringList labelled;
     int quantified = 0;
@@ -30,7 +30,7 @@ Measurement summariseEds(const QString &path, const QString &sample, const QVect
         quantified += !s->quant.isEmpty();
         for (const auto &q : s->quant) {
             Range &r = w[q.element];
-            r.lo = std::min(r.lo, q.weight), r.hi = std::max(r.hi, q.weight), r.sum += q.weight, ++r.n;
+            r.lo = std::min(r.lo, q.weight), r.hi = std::max(r.hi, q.weight), r.sum += q.weight, r.sq += q.weight * q.weight, ++r.n;
         }
     }
     QStringList order = w.keys(), text;
@@ -55,8 +55,9 @@ Measurement summariseEds(const QString &path, const QString &sample, const QVect
         m.amountWeight = Weight::WithCare, m.amountVerdict = QStringLiteral("Not checked");
         for (auto it = w.cbegin(); it != w.cend(); ++it) {
             const double at = 100 * it->sum / quantified / massOfAtoms({{it.key(), 1.0}}) / moles;
-            // several spectra: half their range is what one place differs from another
-            m.amounts << Amount{it.key(), {}, at, Weight::Full, {}, false, it->n > 1 && it->sum > 0 ? at * (it->hi - it->lo) / 2 / (it->sum / it->n) / std::sqrt(it->n) : NAN};
+            // several spectra: the standard uncertainty of their mean, s/sqrt(n) (GUM, JCGM 100:2008, 4.2.3), relative to the mean wt%
+            const double mean = it->n > 0 ? it->sum / it->n : 0, var = it->n > 1 ? std::max(0.0, (it->sq - it->n * mean * mean) / (it->n - 1)) : NAN;
+            m.amounts << Amount{it.key(), {}, at, Weight::Full, {}, false, it->n > 1 && mean > 0 ? at * std::sqrt(var / it->n) / mean : NAN};
         }
     }
     const QString where = (sample.isEmpty() ? QString() : sample + QStringLiteral(": "))
