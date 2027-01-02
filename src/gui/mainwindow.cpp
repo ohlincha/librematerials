@@ -596,10 +596,6 @@ void MainWindow::openDialog() {
 }
 
 // a newer version's entries of a measurement that is analysed again: kept, but not its old values of what is analysed now
-static QJsonObject analysedExtra(QJsonObject extra) {
-    extra.remove(QStringLiteral("weight")), extra.remove(QStringLiteral("redo"));
-    return extra;
-}
 
 bool MainWindow::openProject(const QString &path) {
     Material m;
@@ -901,7 +897,8 @@ void MainWindow::setGas(int row, const QString &gas) {
     const QVector<Measurement> got = analyseFile(old->file, Technique::TGA, old->sidecars, gas);
     if (got.isEmpty() || got[0].mass.atmosphere != gas) return warn(QStringLiteral("Gas of this run"), got.isEmpty() ? QStringLiteral("The run could not be read again.") : got[0].weightReason);
     Measurement now = got[0];
-    now.by = old->by, now.note = old->note, now.extra = analysedExtra(old->extra);
+    now.by = old->by, now.note = old->note;
+    keepUnknown(*old, &now);
     if (!old->date.isEmpty()) now.date = old->date;
     *old = now;
     rebuildChart();
@@ -939,7 +936,8 @@ void MainWindow::analyseAgain() {   // after new references or a newer version; 
                         continue;
                     }
                     Measurement g = *mine;
-                    g.file = x.file, g.sidecars = x.sidecars, g.by = x.by, g.note = x.note, g.extra = analysedExtra(x.extra);
+                    g.file = x.file, g.sidecars = x.sidecars, g.by = x.by, g.note = x.note;
+                    keepUnknown(x, &g);
                     if (!x.date.isEmpty()) g.date = x.date;
                     x = g;
                 }
@@ -975,7 +973,7 @@ void MainWindow::setTechnique(int row, Technique t) {
     if (!x || x->technique == t) return;
     QVector<Measurement> got = analyseFile(x->file, t, x->sidecars);
     for (Measurement &g : got) g.date = x->date, g.by = x->by, g.note = x->note;
-    if (!got.isEmpty()) got[0].extra = analysedExtra(x->extra), got[0].extra.remove(QStringLiteral("technique"));
+    if (!got.isEmpty()) keepUnknown(*x, &got[0]), got[0].extra.remove(QStringLiteral("technique"));
     const auto at = m_tableRows[row];
     auto &ms = m_material.components[m_component].stages[m_stage].specimens[at.first].measurements;
     ms[at.second] = got.takeFirst();

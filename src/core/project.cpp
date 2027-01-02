@@ -35,15 +35,18 @@ struct Reader {
         }
         return r;
     }
-    // an enum value this version does not know: kept as it was written
+    void note(const QString &what) const {
+        if (unknown && !unknown->contains(what)) *unknown << what;
+    }
+    // an enum value this version does not know: kept as it was written, string or not (absent, null or "": the fallback)
     template <typename E> E pick(const QStringList &names, const QJsonObject &o, const char *k, E fallback, QJsonObject *extra, const char *where) const {
-        const QString v = o[QLatin1String(k)].toString();
-        const int i = names.indexOf(v);
+        const QJsonValue v = o[QLatin1String(k)];
+        const int i = v.isString() ? int(names.indexOf(v.toString())) : -1;
         if (i >= 0) return E(i);
-        if (!v.isEmpty()) {
-            extra->insert(QLatin1String(k), o[QLatin1String(k)]);
-            const QString what = QStringLiteral("%1 %2 \"%3\"").arg(QLatin1String(where), QLatin1String(k), v);
-            if (unknown && !unknown->contains(what)) *unknown << what;
+        if (!v.isUndefined() && !v.isNull() && !(v.isString() && v.toString().isEmpty())) {
+            extra->insert(QLatin1String(k), v);
+            QString shown = QString::fromUtf8(QJsonDocument(QJsonArray{v}).toJson(QJsonDocument::Compact));
+            note(QStringLiteral("%1 %2 %3").arg(QLatin1String(where), QLatin1String(k), shown.mid(1, shown.size() - 2)));
         }
         return fallback;
     }
@@ -95,17 +98,21 @@ QJsonObject toJson(const Material &m, const QString &projectDir) {
                     if (!x.weightReason.isEmpty()) o["weight_reason"] = x.weightReason;
                     if (!x.verdict.isEmpty()) o["verdict"] = x.verdict;
                     if (!x.todo.isEmpty()) o["todo"] = x.todo;
-                    if (x.amountWeight != Weight::NotChecked || !x.amountsExtra.isEmpty()) {
+                    // lines and phase shares are written whatever the weight: nothing read is dropped on saving
+                    if (x.amountWeight != Weight::NotChecked || !x.amounts.isEmpty() || !x.amountsExtra.isEmpty() || !x.amountsKept.isEmpty()) {
                         QJsonArray am;
                         for (const Amount &a : x.amounts)
                             am << withExtra(QJsonObject{{"element", a.element}, {"line", a.line}, {"at", a.at}, {"weight", put(kWeights, a.weight, Weight::NotChecked, a.extra, "weight")}, {"reason", a.reason}, {"mixed", a.mixed}, {"s", std::isfinite(a.s) ? QJsonValue(a.s) : QJsonValue()}}, a.extra);
+                        for (const QJsonValue &v : x.amountsKept) am << v;
                         o["amounts"] = withExtra(QJsonObject{{"weight", put(kWeights, x.amountWeight, Weight::NotChecked, x.amountsExtra, "weight")}, {"verdict", x.amountVerdict},
                                                              {"reason", x.amountReason}, {"todo", x.amountTodo}, {"lines", am}}, x.amountsExtra);
+                    }
+                    if (!x.shares.isEmpty()) {
                         QJsonArray sh;
                         auto n = [](double v) { return std::isfinite(v) ? QJsonValue(v) : QJsonValue(); };
                         for (const PhaseShare &p : x.shares)
                             sh << withExtra(QJsonObject{{"compound", p.compound}, {"wt", n(p.wt)}, {"wt_s", n(p.sWt)}, {"mol", n(p.mol)}, {"mol_s", n(p.sMol)}, {"limit", n(p.limit)}, {"note", p.note}, {"mark", p.mark}}, p.extra);
-                        if (!sh.isEmpty()) o["phase_amounts"] = sh;
+                        o["phase_amounts"] = sh;
                     }
                     if (const MassChanges &c = x.mass; !c.atmosphere.isEmpty() || std::isfinite(c.loss) || std::isfinite(c.net) || !c.extra.isEmpty()) {   // a run whose gas is not stated keeps its numbers
                         auto n = [](double v) { return std::isfinite(v) ? QJsonValue(v) : QJsonValue(); };
@@ -137,6 +144,7 @@ QJsonObject toJson(const Material &m, const QString &projectDir) {
         }
         comps << withExtra(QJsonObject{{"name", c.name}, {"stages", stages}}, c.extra);
     }
+    for (const QJsonValue &v : m.componentsKept) comps << v;
     QJsonArray structures;
     for (const QString &f : m.structures) structures << (projectDir.isEmpty() || QFileInfo(f).isRelative() ? f : dir.relativeFilePath(f));
     QJsonObject o{{"format", "LibreMaterials project"}, {"version", std::max(1, m.extra["version"].toInt(1))}, {"name", m.name},   // a newer file keeps its number
@@ -154,7 +162,7 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
     if (o["version"].toInt(1) > 1) m.extra["version"] = o["version"];
     m.simulated = o["simulated"].toBool();
     m.name = o["name"].toString();
-    if (o["type"].toString().endsWith(QLatin1String(" cell"))) m.type = SampleType::Cell;   // (older files)
+    if (o["version"].toInt(1) <= 1 && o["type"].toString().endsWith(QLatin1String(" cell"))) m.type = SampleType::Cell;   // (older files only)
     else m.type = r.pick(kTypes, o, "type", SampleType::Other, &m.extra, "sample");
     m.maker = o["maker"].toString();
     m.chemistry = o["chemistry"].toString();
@@ -189,7 +197,8 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
                     x.extra = r.rest(xv, {"technique", "weight", "conditions", "evidence", "file", "weight_reason", "verdict", "todo", "amounts", "phase_amounts",
                                           "mass_changes", "redo", "summary", "part", "date", "by", "note", "sidecars"}, "measurement");
                     const QString f = xv["file"].toString();
-                    x.file = f.isEmpty() || projectDir.isEmpty() || QFileInfo(f).isAbsolute() ? f : QDir::cleanPath(dir.filePath(f));
+                    // the example's file names are made up: kept as written, never taken for files next to the project
+                    x.file = f.isEmpty() || projectDir.isEmpty() || m.simulated || QFileInfo(f).isAbsolute() ? f : QDir::cleanPath(dir.filePath(f));
                     x.technique = r.pick(kTechniques, xv, "technique", Technique::Other, &x.extra, "measurement");
                     x.weight = r.pick(kWeights, xv, "weight", Weight::NotChecked, &x.extra, "measurement");
                     x.weightReason = xv["weight_reason"].toString();
@@ -200,7 +209,11 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
                     x.amountVerdict = am["verdict"].toString(), x.amountReason = am["reason"].toString(), x.amountTodo = am["todo"].toString();
                     for (const auto &av_ : am["lines"].toArray()) {
                         const QJsonObject av = av_.toObject();
-                        if (!av["at"].isDouble() || !(av["at"].toDouble() >= 0 && av["at"].toDouble() <= 100)) continue;   // missing (or impossible) stays missing, not a measured zero
+                        if (!av["at"].isDouble() || !(av["at"].toDouble() >= 0 && av["at"].toDouble() <= 100)) {   // missing (or impossible) stays missing, not a measured zero
+                            r.rest(av, {"element", "line", "at", "weight", "reason", "mixed", "s"}, "amount");   // (named if unknown)
+                            x.amountsKept << av;   // and written back as it was
+                            continue;
+                        }
                         QJsonObject ax = r.rest(av, {"element", "line", "at", "weight", "reason", "mixed", "s"}, "amount");
                         const Weight aw = r.pick(kWeights, av, "weight", Weight::NotChecked, &ax, "amount");
                         x.amounts << Amount{av["element"].toString(), av["line"].toString(), av["at"].toDouble(), aw, av["reason"].toString(), av["mixed"].toBool(true), av["s"].toDouble(NAN), ax};
@@ -219,7 +232,7 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
                     x.summary = xv["summary"].toString(), x.part = xv["part"].toString();
                     x.date = xv["date"].toString(), x.by = xv["by"].toString(), x.note = xv["note"].toString();
                     for (const QString &g : strings(xv["sidecars"].toArray()))
-                        x.sidecars << (projectDir.isEmpty() || QFileInfo(g).isAbsolute() ? g : QDir::cleanPath(dir.filePath(g)));
+                        x.sidecars << (projectDir.isEmpty() || m.simulated || QFileInfo(g).isAbsolute() ? g : QDir::cleanPath(dir.filePath(g)));
                     for (const auto &ev_ : xv["evidence"].toArray()) {
                         const QJsonObject ev = ev_.toObject();
                         QJsonObject ex = r.rest(ev, {"compound", "seen", "detail", "clear"}, "evidence");
@@ -235,15 +248,41 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
                 if (const int q = k.toInt(-1); q >= 0 && q < c.stages.size() && q != s.parent && !s.mixedWith.contains(q)) s.mixedWith << q;
             c.stages << s;
         }
-        if (!c.stages.isEmpty()) m.components << c;   // nothing in it, and the window needs a stage
+        if (!c.stages.isEmpty()) m.components << c;
+        else m.componentsKept << cv, r.note(QStringLiteral("component \"%1\" without stages").arg(c.name));   // the window needs a stage: not shown, kept
     }
     if (m.components.isEmpty()) {
         Material e = Material::single(m.name);
-        e.simulated = m.simulated, e.extra = m.extra, e.notShown = m.notShown;
+        e.simulated = m.simulated, e.extra = m.extra, e.notShown = m.notShown, e.componentsKept = m.componentsKept;
         m = e;
     }
     if (o["version"].toInt(1) > 1 && m.notShown.isEmpty()) m.notShown << QStringLiteral("format version %1").arg(o["version"].toInt());
     return m;
+}
+
+namespace {
+QJsonObject without(QJsonObject o, std::initializer_list<const char *> keys) {
+    for (const char *k : keys) o.remove(QLatin1String(k));
+    return o;
+}
+// the unknown entries of each old item go to the new item with the same key; what is decided again (weights, seen) is not kept
+template <typename T, typename K> void carry(const QVector<T> &old, QVector<T> &now, K key, std::initializer_list<const char *> decided) {
+    for (T &n : now)
+        if (n.extra.isEmpty())
+            for (const T &o : old)
+                if (!o.extra.isEmpty() && key(o) == key(n)) { n.extra = without(o.extra, decided); break; }
+}
+}  // namespace
+
+void keepUnknown(const Measurement &old, Measurement *now) {
+    now->extra = without(old.extra, {"weight", "redo"});
+    now->amountsExtra = without(old.amountsExtra, {"weight"});
+    now->amountsKept = old.amountsKept;
+    if (now->mass.extra.isEmpty()) now->mass.extra = old.mass.extra;
+    carry(old.conditions, now->conditions, [](const Field &f) { return f.name; }, {});
+    carry(old.evidence, now->evidence, [](const Evidence &e) { return e.compound; }, {"seen"});
+    carry(old.amounts, now->amounts, [](const Amount &a) { return a.element + QLatin1Char('\n') + a.line; }, {"weight"});
+    carry(old.shares, now->shares, [](const PhaseShare &p) { return p.compound; }, {});
 }
 
 QString notShownText(const Material &m) {
@@ -277,6 +316,8 @@ bool loadProject(const QString &path, Material *m, QString *error) {
         if (error) *error = f.errorString();
         return false;
     }
+    // Known limit: QJsonDocument keeps the last of two entries with the same name and holds numbers as doubles, so duplicate
+    // keys and integers beyond 2^53 in a (newer) file are not kept exactly; everything else unknown is written back unchanged.
     QJsonParseError pe;
     const QJsonDocument d = QJsonDocument::fromJson(f.readAll(), &pe);
     if (!d.isObject() || d.object()["format"].toString() != QLatin1String("LibreMaterials project")) {

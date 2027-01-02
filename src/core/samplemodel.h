@@ -3,6 +3,7 @@
 // A sample without a history is one material with one component and one stage; nothing else is asked for.
 // Header names are unique across the linked program cores on purpose (they all use core/<name>.h).
 #include <cmath>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -104,6 +105,7 @@ struct Measurement {
     QString date, by, note;       // typed in the table; the date also from the file when it states one
     QString stale;                // not saved: why the file could not be analysed again (missing, unreadable, ...); its result then enters no amounts
     QJsonObject extra, amountsExtra;   // a newer version's entries of the measurement and of its "amounts"
+    QJsonArray amountsKept;            // amount lines this version cannot use (no value): written back unchanged
 };
 bool hasResult(const Measurement &m);   // it holds some answer: evidence, a summary, amounts, phase shares or mass changes
 QString verdictText(const Measurement &m);   // its program's own answer, else the weight in words
@@ -151,6 +153,7 @@ struct Material {
     QVector<Component> components;
     bool simulated = false;       // the example sample, or a saved copy of it: made-up data, no files to look for
     QJsonObject extra;            // a newer version's entries (and its format version)
+    QJsonArray componentsKept;    // components without a stage (a newer version's?): not shown, written back unchanged
     QStringList notShown;         // not saved: what a newer version wrote that this one does not show (kept in extra)
     static Material single(const QString &name);   // one component, one stage: a sample without history
 };

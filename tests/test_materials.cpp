@@ -1314,10 +1314,13 @@ void testFilesCheck() {
         put(d.filePath("g/cv/RUN2.DTA"), "\r\n" + gamry);
         put(d.filePath("g/cv/named.dta"), "My experiment\r\nTAG\tEISPOT\r\n");
         put(d.filePath("g/cv/u16.dta"), utf16(QString::fromLatin1(gamry), true));
+        put(d.filePath("g/cv/lower.dta"), "EXPLAIN\r\ntag\tCV\r\n");
+        put(d.filePath("g/cv/fields.dta"), "EXPLAIN\tExperiment\r\nTAG\tCV\r\n");
+        put(d.filePath("g/cv/bom.dta"), "\xEF\xBB\xBF \r\n\r\nexplain \r\n TAG \tCV\n");
         put(d.filePath("g/cv/other.dta"), "X\tY\r\n1\t2\r\n");
         put(d.filePath("g/cv/bin.dta"), QByteArray("\x00\x01\x02\x03TAG\tCV", 10));
         put(d.filePath("g/cv/tag.dta"), "TAG\tCV\r\nEXPLAIN\r\n");
-        for (const char *f : {"g/cv/run.dta", "g/cv/RUN2.DTA", "g/cv/named.dta", "g/cv/u16.dta"}) {
+        for (const char *f : {"g/cv/run.dta", "g/cv/RUN2.DTA", "g/cv/named.dta", "g/cv/u16.dta", "g/cv/lower.dta", "g/cv/fields.dta", "g/cv/bom.dta"}) {
             const FileSuggestion s = suggestFilingFor(d.filePath(f), f);
             check(s.technique == Technique::Echem && s.techniqueFromContent && s.note.isEmpty() && isGamryDta(d.filePath(f)), "files check: a Gamry .dta by its header");
         }
@@ -1399,6 +1402,94 @@ void testSavedExampleAndNewer() {
     check(loadProject(file, &plain, &err) && plain.notShown.isEmpty() && notShownText(plain).isEmpty(), "a file of this version: nothing to say");
 }
 
+// codex 01-02: the example sent without files; nothing read is dropped, on saving or on analysing again
+void testKeptEverywhere() {
+    QTemporaryDir q;
+    QString err;
+    const Material full = exampleMaterial(measureXrdExample(), measureXrdExample(true), measureTgaExampleInert(), measureTgaExampleAir(), measureTgaExampleCycled());
+    // 1. a saved example sent: a real file where a made-up name points is not packed; the copy stays simulated
+    QDir().mkpath(q.filePath("study/as made/XRD"));
+    {
+        QFile f(q.filePath("study/as made/XRD/electrode.xy"));
+        f.open(QIODevice::WriteOnly), f.write("private numbers 1 2 3\n"), f.close();
+    }
+    const QString saved = q.filePath("study/example.lmproj");
+    Material ex;
+    check(saveProject(full, saved, &err) && loadProject(saved, &ex, &err) && ex.simulated, "send example: saved and opened");
+    QString firstFile;
+    for (const Stage &s : ex.components[0].stages) for (const Specimen &sp : s.specimens) for (const Measurement &x : sp.measurements) if (firstFile.isEmpty()) firstFile = x.file;
+    check(QFileInfo(firstFile).isRelative(), ("send example: made-up names stay as written: " + firstFile.toUtf8()).constData());
+    QStringList missing;
+    const QString sent = q.filePath("example.lmsample");
+    check(packSample(ex, sent, &missing, &err) && missing.isEmpty(), "send example: made, no file said missing");
+    QString proj;
+    check(unpackSample(sent, q.filePath("got"), &proj, &err), "send example: unpacked");
+    check(!QDir(q.filePath("got/data")).exists(), "send example: no data files packed (not even one at a made-up name)");
+    Material got;
+    check(loadProject(proj, &got, &err) && got.simulated && projectData(got, proj) == projectData(ex, proj), "send example: the copy is the example, still simulated");
+
+    // a file to read: every kind of entry this version cannot use
+    QJsonObject m0{{"technique", "TGA"}, {"weight", "full"},
+                   {"conditions", QJsonArray{QJsonObject{{"name", "gas"}, {"value", "air"}, {"future_unit", "mL/min"}}}},
+                   {"evidence", QJsonArray{QJsonObject{{"compound", "PVDF"}, {"seen", "present"}, {"detail", ""}, {"clear", false}, {"future_score", 0.9}}}},
+                   {"mass_changes", QJsonObject{{"atmosphere", "air"}, {"water", 0.1}, {"loss", 5.0}, {"net", -5.0}, {"gain", 0.0}, {"to_T", 800.0}, {"gas_typed", false}, {"gain_mid_T", QJsonValue()}, {"future_calibration", 42}}},
+                   {"amounts", QJsonObject{{"weight", "not checked"}, {"verdict", ""}, {"reason", ""}, {"todo", ""},
+                                           {"lines", QJsonArray{QJsonObject{{"element", "Fe"}, {"line", ""}, {"at", 3.0}, {"weight", "full"}, {"reason", ""}, {"mixed", false}, {"s", QJsonValue()}, {"future_line", true}},
+                                                                QJsonObject{{"element", "Fe"}, {"at", QJsonValue()}, {"upper_limit", 2.5}}}}}},
+                   {"phase_amounts", QJsonArray{QJsonObject{{"compound", "LiFePO4"}, {"wt", 80.0}, {"wt_s", 1.0}, {"mol", QJsonValue()}, {"mol_s", QJsonValue()}, {"limit", QJsonValue()}, {"note", ""}, {"mark", ""}, {"future_share", "x"}}}}};
+    QJsonObject m1{{"technique", 42}, {"weight", "not checked"}, {"conditions", QJsonArray{}}, {"evidence", QJsonArray{}}};
+    QJsonObject o{{"format", "LibreMaterials project"}, {"version", 2}, {"name", "n"}, {"type", "solid-state cell"}, {"maker", ""}, {"chemistry", ""}, {"composition", ""}, {"structures", QJsonArray{}},
+                  {"components", QJsonArray{QJsonObject{{"name", "c"}, {"stages", QJsonArray{QJsonObject{{"name", "s"}, {"treatment", ""}, {"parameters", QJsonArray{}}, {"parent", -1},
+                                                                                                          {"specimens", QJsonArray{QJsonObject{{"name", "p"}, {"prep", QJsonArray{}}, {"measurements", QJsonArray{m0, m1}}}}}}}}},
+                                            QJsonObject{{"name", "future part"}, {"future_parts", QJsonArray{1}}}}}};
+    const QString in = q.filePath("kept.lmproj"), out = q.filePath("kept again.lmproj");
+    {
+        QFile f(in);
+        f.open(QIODevice::WriteOnly), f.write(QJsonDocument(o).toJson()), f.close();
+    }
+    Material n;
+    check(loadProject(in, &n, &err) && n.components.size() == 1, "kept: opens");
+    const QString all = n.notShown.join('|');
+    check(all.contains("upper_limit") && all.contains("future part") && all.contains("solid-state cell") && all.contains("42"), ("kept: named on opening: " + all.toUtf8()).constData());
+    auto reread = [&](const Material &m) {
+        saveProject(m, out, &err);
+        QFile f(out);
+        f.open(QIODevice::ReadOnly);
+        return QJsonDocument::fromJson(f.readAll()).object();
+    };
+    // 3 and 5: open and save: the line without a value, phase shares under an unchecked weight, a component without stages,
+    // an unknown type in a version-2 file and a technique that is not a string all come back as written
+    check(reread(n) == o, ("kept: saved back unchanged: " + QJsonDocument(reread(n)).toJson(QJsonDocument::Compact)).constData());
+    Material old1 = n;
+    QJsonObject o1 = o;
+    o1["version"] = 1;
+    {
+        QFile f(in);
+        f.open(QIODevice::WriteOnly), f.write(QJsonDocument(o1).toJson()), f.close();
+    }
+    check(loadProject(in, &old1, &err) && old1.type == SampleType::Cell, "kept: an older file's \"... cell\" is still a cell");
+
+    // 2. analysed again: a fresh result keeps the unknown entries of the old one, inside too
+    const Measurement &was = n.components[0].stages[0].specimens[0].measurements[0];
+    Measurement fresh;
+    fresh.technique = Technique::TGA, fresh.weight = Weight::WithCare;
+    fresh.conditions << Field{"gas", "air", {}};
+    fresh.evidence << Evidence{"PVDF", Seen::Present, "new", false, {}};
+    fresh.mass.atmosphere = "air", fresh.mass.loss = 5.5, fresh.mass.net = -5.5;
+    fresh.amounts << Amount{"Fe", "", 3.1, Weight::Full, {}, false};
+    fresh.shares << PhaseShare{"LiFePO4", 81, 1, NAN, NAN, NAN, {}, {}, {}};
+    keepUnknown(was, &fresh);
+    Material again = n;
+    again.components[0].stages[0].specimens[0].measurements[0] = fresh;
+    const QJsonObject a = reread(again)["components"].toArray()[0].toObject()["stages"].toArray()[0].toObject()["specimens"].toArray()[0].toObject()["measurements"].toArray()[0].toObject();
+    check(a["mass_changes"].toObject()["future_calibration"].toInt() == 42 && a["mass_changes"].toObject()["loss"].toDouble() == 5.5, "analysed again: mass changes keep an unknown entry");
+    check(a["conditions"].toArray()[0].toObject()["future_unit"] == QJsonValue("mL/min") && a["evidence"].toArray()[0].toObject()["future_score"] == QJsonValue(0.9), "analysed again: conditions and evidence keep theirs");
+    const QJsonArray lines = a["amounts"].toObject()["lines"].toArray();
+    check(lines.size() == 2 && lines[0].toObject()["future_line"] == QJsonValue(true) && lines[1].toObject() == QJsonObject{{"element", "Fe"}, {"at", QJsonValue()}, {"upper_limit", 2.5}},
+          "analysed again: amount lines keep theirs, and the line without a value stays");
+    check(a["phase_amounts"].toArray()[0].toObject()["future_share"] == QJsonValue("x") && a["weight"] == QJsonValue("with care"), "analysed again: phase shares keep theirs; the new weight is written");
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     testModel();
@@ -1421,6 +1512,7 @@ int main(int argc, char **argv) {
     testReview();
     testFilesCheck();
     testSavedExampleAndNewer();
+    testKeptEverywhere();
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

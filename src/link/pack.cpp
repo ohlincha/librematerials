@@ -133,7 +133,7 @@ bool packSample(const Material &m, QIODevice *device, QStringList *missing, QStr
         for (Stage &s : c.stages)
             for (Specimen &sp : s.specimens)
                 for (Measurement &x : sp.measurements) {
-                    if (x.file.isEmpty()) continue;
+                    if (x.file.isEmpty() || copy.simulated) continue;   // the example's files are made up: nothing to look for or pack, the copy stays simulated
                     const QString source = QFileInfo(x.file).absoluteFilePath();
                     if (done.contains(source)) {
                         x.file = done[source].first, x.sidecars = done[source].second;
@@ -256,7 +256,7 @@ bool unpackSample(const QString &packed, const QString &folder, QString *project
     // the project may only name files that came with it: nothing else on this computer
     QByteArray json;
     if (!zip.read(QLatin1String(kProject), &json, error)) return undo();
-    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    const QJsonDocument doc = QJsonDocument::fromJson(json);   // (duplicate keys and integers beyond 2^53 are not kept: see loadProject)
     if (!doc.isObject()) return fail(error, QStringLiteral("its project is damaged")), undo();
     QDir().mkpath(folder);
     Material m = fromJson(doc.object(), QString());
@@ -273,6 +273,7 @@ bool unpackSample(const QString &packed, const QString &folder, QString *project
         for (Stage &s : c.stages)
             for (Specimen &sp : s.specimens)
                 for (Measurement &x : sp.measurements) {
+                    if (m.simulated) continue;   // the example's made-up names stay as they are
                     only(x.file);
                     for (QString &side : x.sidecars) only(side);
                 }

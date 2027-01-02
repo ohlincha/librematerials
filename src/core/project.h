@@ -14,6 +14,9 @@ Material fromJson(const QJsonObject &o, const QString &projectDir);  // and back
 bool saveProject(const Material &m, const QString &path, QString *error);
 QByteArray projectData(const Material &m, const QString &path);   // what saveProject writes to path
 bool loadProject(const QString &path, Material *m, QString *error);
-QString notShownText(const Material &m);   // the note on opening a newer version's file; empty: nothing hidden
+QString notShownText(const Material &m);
+// a measurement analysed again keeps what a newer version wrote into it (also in its conditions, evidence, amounts,
+// phase shares and mass changes, matched by name), except what the analysis decides anew (weights, redo, seen)
+void keepUnknown(const Measurement &old, Measurement *now);   // the note on opening a newer version's file; empty: nothing hidden
 
 }  // namespace lm

@@ -1,15 +1,17 @@
 ## Not released
 
 - EDS: an EMSA export saved as UTF-16 (little or big endian, with a byte-order mark or without) is read like a plain-text one
-  (0.2.5 refused it). Needs LibreEDS with this change (cmake/sisters.txt).
-- A .dta file is taken for a Gamry file only when its first lines are a Gamry header (EXPLAIN, then a TAG line), whatever its
+  (0.2.5 refused it), also with blank lines first; one cut short by a byte is refused as damaged. Needs LibreEDS with this change (cmake/sisters.txt).
+- A .dta file is taken for a Gamry file only when its first lines are a Gamry header (EXPLAIN, or the experiment's name, then a TAG line; any case), whatever its
   name or folder; another program's .dta is listed and shown as "Not read: not a Gamry data file" (before, every .dta was
   filed as electrochemistry by its extension alone).
 - A saved copy of the example sample opens like the original: amounts shown, no "file missing", still marked simulated (in the
-  title, the status line, `state`, and the exported results).
+  title, the status line, `state`, and the exported results). A copy sent of it packs no files (its names are made up) and stays
+  the example.
 - A project written by a newer version opens with a note that some entries are not shown, naming them (`state`: `not_shown`;
   also in the exported results). Those entries, and values this version does not know (a new method), are kept and written
-  back unchanged when it is saved, also into a sent copy; the format version stays the newer one.
+  back unchanged when it is saved, also into a sent copy and after analysing again, at every level (an amount line
+  without a value, a part without stages); the format version stays the newer one.
 
 # 0.2.5 (2 January 2027)
 
