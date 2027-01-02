@@ -7,4 +7,4 @@ libreir       ohlincha/libreir       5328af481cb72446a3f94ae5e1fd122191ccbfc4
 libreraman    ohlincha/libreraman    3ea40a3897d944c6265c9fa607f13d0b909b0837
 librethermal  ohlincha/librethermal  311f171f63d6f56bfb9a6dfd5f4cf47b3b0e0af4
 libreechem    ohlincha/libreechem    a5e26a6c2a1e438d28f9759071f2a88a48fc4ad5
-libreeds      ohlincha/libreeds      6c7068df1f5893c1e9138b48fc89b609f3d09a60
+libreeds      ohlincha/libreeds      5d4d169e29774bd143034f2b92761836c85082f2

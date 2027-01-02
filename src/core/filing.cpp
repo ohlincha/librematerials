@@ -88,8 +88,11 @@ bool isGamryDta(const QString &path) {
     for (const QString &l : headText(f.read(4096)).split(QRegularExpression(QStringLiteral("\r\n|\r|\n"))))
         if (!l.trimmed().isEmpty() && lines.size() < 2) lines << l;
     if (lines.size() < 2) return false;
-    const bool first = lines[0].trimmed() == QLatin1String("EXPLAIN") || !lines[0].contains(QLatin1Char('\t'));
-    return first && lines[1].startsWith(QLatin1String("TAG\t"));
+    // as LibreEchem reads it: the first tab field is EXPLAIN, or the line is one field (the name); any case, blank lines,
+    // a byte-order mark and CR LF allowed
+    const QStringList first = lines[0].split(QLatin1Char('\t')), tag = lines[1].split(QLatin1Char('\t'));
+    const bool explain = first[0].trimmed().compare(QLatin1String("EXPLAIN"), Qt::CaseInsensitive) == 0 || first.size() == 1;
+    return explain && tag.size() > 1 && tag[0].trimmed().compare(QLatin1String("TAG"), Qt::CaseInsensitive) == 0;
 }
 
 FileSuggestion suggestFilingFor(const QString &path, const QString &relativePath) {
