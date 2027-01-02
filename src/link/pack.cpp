@@ -264,6 +264,7 @@ bool unpackSample(const QString &packed, const QString &folder, QString *project
     auto only = [&](QString &file) {
         if (file.isEmpty()) return;
         const QString clean = QDir::cleanPath(QString(file).replace(QLatin1Char('\\'), QLatin1Char('/')));   // "./structures/ref.cif"
+        if (inside.contains(clean) && safePath(clean)) { file = clean; return; }
         for (const QString &n : inside)
             if (n.compare(clean, Qt::CaseInsensitive) == 0 && safePath(n)) { file = n; return; }   // (the archive's own spelling)
         file = safeName(QFileInfo(clean).fileName());
