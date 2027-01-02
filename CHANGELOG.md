@@ -2,6 +2,9 @@
 
 - EDS: an EMSA export saved as UTF-16 (little or big endian, with a byte-order mark or without) is read like a plain-text one
   (0.2.5 refused it). Needs LibreEDS with this change (cmake/sisters.txt).
+- A .dta file is taken for a Gamry file only when its first lines are a Gamry header (EXPLAIN, then a TAG line), whatever its
+  name or folder; another program's .dta is listed and shown as "Not read: not a Gamry data file" (before, every .dta was
+  filed as electrochemistry by its extension alone).
 
 # 0.2.5 (2 January 2027)
 

@@ -15,7 +15,6 @@ const ExtRule kExt[] = {
     {"wdf", Technique::Raman, true}, {"spc", Technique::Raman, false},
     {"dpt", Technique::IR, false}, {"0", Technique::IR, false},
     {"ndax", Technique::Cycling, true}, {"nda", Technique::Cycling, true},
-    {"dta", Technique::Echem, true},
     {"tif", Technique::SEM, false}, {"tiff", Technique::SEM, false},
     {"vms", Technique::XPS, true}, {"oip", Technique::EDS, true},
 };
@@ -68,20 +67,46 @@ FileSuggestion suggestFiling(const QString &relativePath) {
     return s;
 }
 
-FileSuggestion suggestFilingFor(const QString &path, const QString &relativePath) {
-    FileSuggestion s = suggestFiling(relativePath);
-    if (s.techniqueFromContent) return s;
-    const QString ext = QFileInfo(path).suffix().toLower();
-    if (!ext.isEmpty() && ext != QLatin1String("txt") && ext != QLatin1String("csv") && ext != QLatin1String("msa") && ext != QLatin1String("emsa")) return s;
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return s;
-    const QByteArray raw = f.read(600);
-    // the same words in UTF-16 (Windows "Unicode") or after a byte-order mark
+namespace {
+// the first bytes of a text file as text: UTF-8, or UTF-16 (Windows "Unicode") with or without a byte-order mark
+QString headText(const QByteArray &raw, QStringConverter::Encoding *encoding = nullptr) {
     QStringConverter::Encoding enc = QStringConverter::encodingForData(raw).value_or(QStringConverter::Utf8);
     if (enc == QStringConverter::Utf8 && raw.size() >= 4 && raw[1] == 0 && raw[3] == 0 && raw[0] != 0) enc = QStringConverter::Utf16LE;
     else if (enc == QStringConverter::Utf8 && raw.size() >= 4 && raw[0] == 0 && raw[2] == 0 && raw[1] != 0) enc = QStringConverter::Utf16BE;
     QString head = QStringDecoder(enc)(raw);
     if (head.startsWith(QChar(0xFEFF))) head.remove(0, 1);
+    if (encoding) *encoding = enc;
+    return head;
+}
+}  // namespace
+
+bool isGamryDta(const QString &path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return false;
+    // tab-separated text: EXPLAIN (or the experiment's name) on the first line, then the experiment on a TAG line
+    QStringList lines;
+    for (const QString &l : headText(f.read(4096)).split(QRegularExpression(QStringLiteral("\r\n|\r|\n"))))
+        if (!l.trimmed().isEmpty() && lines.size() < 2) lines << l;
+    if (lines.size() < 2) return false;
+    const bool first = lines[0].trimmed() == QLatin1String("EXPLAIN") || !lines[0].contains(QLatin1Char('\t'));
+    return first && lines[1].startsWith(QLatin1String("TAG\t"));
+}
+
+FileSuggestion suggestFilingFor(const QString &path, const QString &relativePath) {
+    FileSuggestion s = suggestFiling(relativePath);
+    if (s.techniqueFromContent) return s;
+    const QString ext = QFileInfo(path).suffix().toLower();
+    if (ext == QLatin1String("dta")) {   // several programs write .dta: a Gamry file only by its header
+        if (isGamryDta(path)) s.technique = Technique::Echem, s.techniqueFromContent = true;
+        else s.technique = Technique::Other, s.words.clear(), s.note = QStringLiteral("not read: ") + QString::fromUtf8(kNotGamry);
+        return s;
+    }
+    if (!ext.isEmpty() && ext != QLatin1String("txt") && ext != QLatin1String("csv") && ext != QLatin1String("msa") && ext != QLatin1String("emsa")) return s;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return s;
+    // the same words in UTF-16 (Windows "Unicode") or after a byte-order mark
+    QStringConverter::Encoding enc;
+    const QString head = headText(f.read(600), &enc);
     const bool emsaStart = enc == QStringConverter::Utf8 || head.trimmed().startsWith(QLatin1Char('#'));   // UTF-16: it begins "#FORMAT : EMSA/MAS", not binary
     if (emsaStart && head.toUpper().contains(QLatin1String("EMSA/MAS"))) s.technique = Technique::EDS, s.techniqueFromContent = true;
     else if (head.startsWith(QLatin1String("Dataset")) && head.contains(QLatin1String("Binding Energy"))) s.technique = Technique::XPS, s.techniqueFromContent = true;

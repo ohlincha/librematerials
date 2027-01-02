@@ -1306,6 +1306,27 @@ void testFilesCheck() {
         check(p.size() == 1 && l.size() == 1 && b.size() == 1 && p[0].summary == l[0].summary && p[0].summary == b[0].summary && p[0].conditions.size() == l[0].conditions.size(), "files check: UTF-16 EMSA gives the same result as plain text");
         check(suggestFilingFor(d.filePath("u/be.txt"), "u/be.txt").technique == Technique::EDS, "files check: EMSA in UTF-16 BE recognised");
     }
+    // .dta: a Gamry file only by its header; another program's .dta is said not to be read, whatever its folder says
+    {
+        const QByteArray gamry = "EXPLAIN\r\nTAG\tCV\r\nTITLE\tLABEL\tCyclic Voltammetry\tTest &Identifier\r\n";
+        put(d.filePath("g/cv/run.dta"), gamry);
+        put(d.filePath("g/cv/RUN2.DTA"), "\r\n" + gamry);
+        put(d.filePath("g/cv/named.dta"), "My experiment\r\nTAG\tEISPOT\r\n");
+        put(d.filePath("g/cv/u16.dta"), utf16(QString::fromLatin1(gamry), true));
+        put(d.filePath("g/cv/other.dta"), "X\tY\r\n1\t2\r\n");
+        put(d.filePath("g/cv/bin.dta"), QByteArray("\x00\x01\x02\x03TAG\tCV", 10));
+        put(d.filePath("g/cv/tag.dta"), "TAG\tCV\r\nEXPLAIN\r\n");
+        for (const char *f : {"g/cv/run.dta", "g/cv/RUN2.DTA", "g/cv/named.dta", "g/cv/u16.dta"}) {
+            const FileSuggestion s = suggestFilingFor(d.filePath(f), f);
+            check(s.technique == Technique::Echem && s.techniqueFromContent && s.note.isEmpty() && isGamryDta(d.filePath(f)), "files check: a Gamry .dta by its header");
+        }
+        for (const char *f : {"g/cv/other.dta", "g/cv/bin.dta", "g/cv/tag.dta"}) {
+            const FileSuggestion s = suggestFilingFor(d.filePath(f), f);
+            check(s.technique == Technique::Other && s.note.contains(QLatin1String("not a Gamry data file")) && !isGamryDta(d.filePath(f)), "files check: another .dta is not read, and says so");
+        }
+        check(suggestFiling("g/cv/run.dta").technique == Technique::Echem && !suggestFiling("g/cv/run.dta").techniqueFromContent, "files check: .dta by name alone decides nothing");
+        check(!isGamryDta(d.filePath("g/cv/none.dta")), "files check: no file, no Gamry file");
+    }
     // a binary file with UTF-16 "EMSA/MAS" inside is not an EDS export
     put(d.filePath("b/bin"), QByteArray("\x01\x00\x02\x00", 4) + utf16(QStringLiteral("x EMSA/MAS"), false));
     check(suggestFilingFor(d.filePath("b/bin"), "b/bin").technique != Technique::EDS, "files check: binary with UTF-16 words is no EMSA");

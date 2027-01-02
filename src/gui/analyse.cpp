@@ -1,5 +1,6 @@
 #include "gui/analyse.h"
 
+#include "core/filing.h"
 #include "link/codlink.h"
 #include "link/cyclelink.h"
 #include "link/edslink.h"
@@ -85,6 +86,11 @@ QVector<Measurement> analyseFile(const QString &path, Technique technique, const
                : technique == Technique::Cycling ? measureCycling(path, &x, &err)
                                                : false) {
         got << x;
+    }
+    if (QFileInfo(path).suffix().compare(QLatin1String("dta"), Qt::CaseInsensitive) == 0 && !isGamryDta(path)) {   // whatever it was called
+        x = Measurement();
+        x.weightReason = QStringLiteral("Not read: ") + QString::fromUtf8(kNotGamry);
+        got = {x};
     }
     if (got.isEmpty()) {
         x = Measurement();

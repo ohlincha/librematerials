@@ -131,7 +131,8 @@ void ImportDialog::fill() {
         m_table->setItem(r, 0, f);
         m_table->setItem(r, 1, new QTableWidgetItem(techniqueName(row.technique)));
         m_table->setItem(r, 2, new QTableWidgetItem(row.stage));
-        auto *w = new QTableWidgetItem(row.suggestion.techniqueFromContent ? QStringLiteral("file type") : row.suggestion.words.join(QStringLiteral(", ")));
+        auto *w = new QTableWidgetItem(!row.suggestion.note.isEmpty() ? row.suggestion.note
+                                             : row.suggestion.techniqueFromContent ? QStringLiteral("file type") : row.suggestion.words.join(QStringLiteral(", ")));
         w->setFlags(w->flags() & ~Qt::ItemIsEditable);
         m_table->setItem(r, 3, w);
     }

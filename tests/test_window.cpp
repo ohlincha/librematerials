@@ -134,6 +134,14 @@ int main(int argc, char **argv) {
         for (auto *l : w.findChildren<QLabel *>()) told |= l->text().contains("1 file(s) missing");
         check(told, "again: a missing file is counted and told");
     }
+    {   // .dta: another program's file is said not to be read; a Gamry file is kept as electrochemistry
+        write(d.filePath("dta/other.dta"), "X\tY\r\n1\t2\r\n");
+        write(d.filePath("dta/gamry.dta"), "EXPLAIN\r\nTAG\tCV\r\n");
+        const QVector<lm::Measurement> o = analyseFile(d.filePath("dta/other.dta"), lm::Technique::Echem, {});
+        const QVector<lm::Measurement> g = analyseFile(d.filePath("dta/gamry.dta"), lm::Technique::Echem, {});
+        check(o.size() == 1 && o[0].weightReason.startsWith("Not read: not a Gamry data file") && lm::resultLine(o[0]).startsWith("Not read"), ".dta of another program: not read, said plainly");
+        check(g.size() == 1 && !g[0].weightReason.contains("Gamry"), "Gamry .dta: no such note");
+    }
     std::printf("%d failed\n", failed);
     return failed ? 1 : 0;
 }

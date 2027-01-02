@@ -9,7 +9,12 @@ struct FileSuggestion {
     Technique technique = Technique::Other;
     bool techniqueFromContent = false;   // true when the extension alone decides (.brml, .ndax, ...)
     QStringList words;                   // the path words that led to the suggestion (shown to the user)
+    QString note;                        // why the file will not be read (a .dta that is not a Gamry file); empty: nothing
 };
+inline constexpr const char *kNotGamry = "not a Gamry data file (other programs also write .dta)";
+
+// a Gamry data file, by its header (EXPLAIN, then a TAG line), whatever its name
+bool isGamryDta(const QString &path);
 
 // "XRD", "Raman spectra", "TGA data": a folder name that only says what was measured, not on what
 bool namesOnlyTechnique(const QString &folderName);
