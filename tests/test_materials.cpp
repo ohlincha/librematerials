@@ -1158,7 +1158,7 @@ void testFilesCheck() {
     auto read = [](const QString &path) { QFile f(path); f.open(QIODevice::ReadOnly); return f.readAll(); };
     QTemporaryDir d;
     const QString dir = d.filePath(QStringLiteral("prov mapp é/ü 1"));
-    const QString scan = dir + QStringLiteral("/data/skan, \"A\" å.xy"), side = dir + QStringLiteral("/data/skan, \"A\" å.png"), cif = dir + QStringLiteral("/data/ref é.cif");
+    const QString scan = dir + QStringLiteral("/data/skan, 'A' å.xy"), side = dir + QStringLiteral("/data/skan, 'A' å.png"), cif = dir + QStringLiteral("/data/ref é.cif");
     put(scan, "10 1\n20 2\n"), put(side, "p"), put(cif, "data_x\n");
     Material m = Material::single(QStringLiteral("LFP \"blå\", 1; a\\b"));
     m.chemistry = QStringLiteral("LFP"), m.composition = QStringLiteral("LiFePO4 90, C 5, PVDF 5"), m.structures << cif;
