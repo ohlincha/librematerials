@@ -1,3 +1,13 @@
+# Not released
+
+- A project whose data files were moved or deleted says so when it opens: those rows are marked "file missing", their
+  earlier results are kept but no longer counted in the amounts (before, the old numbers were used, and exported, without
+  a word until the project was analysed again).
+- Import from a folder: an EDS (EMSA) text export saved as UTF-16, and an XPS text export with a byte-order mark, are
+  recognised by their content as before (an EMSA export in UTF-16 beside an XRD scan of the same name was attached to the
+  scan as a side file). Project files named in capitals (.LMPROJ, .LMSAMPLE) are no longer listed as measurements.
+- A sent sample (.lmsample) can name only reference structures that came with it, as already for the data files.
+
 # 0.2.4 (1 January 2027)
 
 - TGA: a LibreThermal run file that gives masses in % of the dry mass (at 120 °C) is counted on the basis of the specimen as
