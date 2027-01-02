@@ -1287,6 +1287,25 @@ void testFilesCheck() {
         const Combined none = combine({QStringLiteral("LiFePO4")}, 1, QString(), {&gone});
         check(none.compounds.value(0).status != Status::Confirmed && combinedText(none).contains(QStringLiteral("file missing")), "files check: its evidence is not used, and the text says so");
     }
+    // an EMSA spectrum saved as UTF-16 (LE, BE, with a byte-order mark) gives the same result as the plain text
+    {
+        const QString spec = QStringLiteral("#FORMAT      : EMSA/MAS Spectral Data File\r\n#VERSION     : 1.0\r\n#TITLE       : Spot 1\r\n#XUNITS      : keV\r\n"
+                                            "#DATATYPE    : XY\r\n#XPERCHAN    : 0.01\r\n#OFFSET      : 0.0\r\n##OXINSTLABEL: 26, 6.398, Fe\r\n#SPECTRUM    : Spectral Data Starts Here\r\n"
+                                            "0.00000, 1.0\r\n0.01000, 2.0\r\n0.02000, 3.0\r\n#ENDOFDATA   : \r\n");
+        auto be = [](const QString &s) {
+            QByteArray b("\xFE\xFF");
+            for (QChar c : s) b.append(char(c.unicode() >> 8)).append(char(c.unicode() & 0xFF));
+            return b;
+        };
+        put(d.filePath("u/plain.txt"), spec.toUtf8());
+        put(d.filePath("u/le.txt"), utf16(spec, true));
+        put(d.filePath("u/be.txt"), be(spec));
+        QString e1, e2, e3;
+        const QVector<Measurement> p = measureEds(d.filePath("u/plain.txt"), &e1), l = measureEds(d.filePath("u/le.txt"), &e2), b = measureEds(d.filePath("u/be.txt"), &e3);
+        check(p.size() == 1 && l.size() == 1 && b.size() == 1 && e2.isEmpty() && e3.isEmpty(), "files check: EMSA in UTF-16 LE and BE read");
+        check(p.size() == 1 && l.size() == 1 && b.size() == 1 && p[0].summary == l[0].summary && p[0].summary == b[0].summary && p[0].conditions.size() == l[0].conditions.size(), "files check: UTF-16 EMSA gives the same result as plain text");
+        check(suggestFilingFor(d.filePath("u/be.txt"), "u/be.txt").technique == Technique::EDS, "files check: EMSA in UTF-16 BE recognised");
+    }
     // a binary file with UTF-16 "EMSA/MAS" inside is not an EDS export
     put(d.filePath("b/bin"), QByteArray("\x01\x00\x02\x00", 4) + utf16(QStringLiteral("x EMSA/MAS"), false));
     check(suggestFilingFor(d.filePath("b/bin"), "b/bin").technique != Technique::EDS, "files check: binary with UTF-16 words is no EMSA");

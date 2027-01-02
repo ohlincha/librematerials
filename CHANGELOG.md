@@ -1,3 +1,8 @@
+## Not released
+
+- EDS: an EMSA export saved as UTF-16 (little or big endian, with a byte-order mark or without) is read like a plain-text one
+  (0.2.5 refused it). Needs LibreEDS with this change (cmake/sisters.txt).
+
 # 0.2.5 (2 January 2027)
 
 - A project whose data files were moved or deleted says so when it opens: those rows are marked "file missing", their

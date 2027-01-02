@@ -110,17 +110,6 @@ bool isEmsaFile(const QString &path) { return eds::looksLikeEmsa(path); }
 
 QVector<Measurement> measureEds(const QString &path, QString *error) {
     QVector<Measurement> out;
-    {   // EMSA saved as UTF-16 (Windows "Unicode"): the EDS reader takes plain text; say so instead of trying AZtec
-        QFile f(path);
-        if (f.open(QIODevice::ReadOnly)) {
-            const QByteArray h = f.read(1200);   // (UTF-16: two bytes a character)
-            const bool u16 = h.startsWith("\xFF\xFE") || h.startsWith("\xFE\xFF") || (h.size() >= 4 && ((h[1] == 0 && h[3] == 0 && h[0] != 0) || (h[0] == 0 && h[2] == 0 && h[1] != 0)));
-            if (u16 && QByteArray(h).replace('\0', QByteArray()).toUpper().contains("#FORMAT")) {
-                if (error) *error = QStringLiteral("EMSA file saved as UTF-16: save it again as plain text (UTF-8 or ANSI) to read it");
-                return out;
-            }
-        }
-    }
     if (eds::looksLikeEmsa(path)) {
         eds::Spectrum s;
         if (eds::readEmsa(path, &s, error)) out << summariseEds(path, {}, {&s});
