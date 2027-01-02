@@ -262,7 +262,11 @@ bool unpackSample(const QString &packed, const QString &folder, QString *project
     Material m = fromJson(doc.object(), QString());
     const QStringList inside = zip.names();
     auto only = [&](QString &file) {
-        if (!file.isEmpty() && !(inside.contains(file) && safePath(file))) file = safeName(QFileInfo(QString(file).replace(QLatin1Char('\\'), QLatin1Char('/'))).fileName());
+        if (file.isEmpty()) return;
+        const QString clean = QDir::cleanPath(QString(file).replace(QLatin1Char('\\'), QLatin1Char('/')));   // "./structures/ref.cif"
+        for (const QString &n : inside)
+            if (n.compare(clean, Qt::CaseInsensitive) == 0 && safePath(n)) { file = n; return; }   // (the archive's own spelling)
+        file = safeName(QFileInfo(clean).fileName());
     };
     for (Component &c : m.components)
         for (Stage &s : c.stages)

@@ -249,8 +249,16 @@ void composeAmounts(Combined *c, const QVector<const Measurement *> &ms) {
 }
 }  // namespace
 
-Combined combine(const QStringList &rows, int expected, const QString &composition, const QVector<const Measurement *> &ms) {
+Combined combine(const QStringList &rows, int expected, const QString &composition, const QVector<const Measurement *> &all) {
     Combined c;
+    // a measurement whose file is missing (or could not be analysed again) counts in nothing: no amounts, no evidence,
+    // no sample count; it is only named
+    QVector<const Measurement *> ms;
+    QStringList staleNotes;
+    for (const Measurement *m : all) {
+        if (m->stale.isEmpty()) ms << m;
+        else staleNotes << QStringLiteral("%1%2 (%3): %4; its earlier result is not used (no amounts, no evidence).").arg(techniqueName(m->technique), m->part.isEmpty() ? QString() : QStringLiteral(" ") + m->part, m->file.section(QLatin1Char('/'), -1), m->stale);
+    }
     QVector<Part> parts;
     QString unread;
     if (!parseComposition(composition, &parts, &unread, true) && !unread.isEmpty()) c.notes << QStringLiteral("Expected composition: %1. This entry is left out.").arg(unread);
@@ -334,6 +342,7 @@ Combined combine(const QStringList &rows, int expected, const QString &compositi
         composeAmounts(&c, ms);
         if (!c.composition.valid && !c.composition.why.isEmpty()) c.notes.prepend(c.composition.why);
     }
+    c.notes << staleNotes;
     QStringList told;
     for (const Part &p : parts) if (!p.group.isEmpty() && !told.contains(p.group)) told << p.group, c.notes << QStringLiteral("Expected: %1, %2 wt%%3.").arg(p.group).arg(p.groupWt, 0, 'f', 1).arg(p.group.contains(QLatin1String(" or ")) ? QString() : QStringLiteral(" together"));
 
@@ -451,7 +460,12 @@ QString combinedText(const Combined &c) {
         if (!at.isEmpty()) t += QStringLiteral("At.% without H: ") + at.join(QStringLiteral(", ")) + QLatin1Char('\n');
         t += QLatin1Char('\n');
     } else if (!c.composition.why.isEmpty()) {
-        t = QStringLiteral("AMOUNTS, whole sample: none. %1\n\n").arg(c.composition.why);
+        t = QStringLiteral("AMOUNTS, whole sample: none. %1\n").arg(c.composition.why);
+        for (const QString &n : c.notes) if (n != c.composition.why) t += n + QLatin1Char('\n');   // (a missing file, too)
+        t += QLatin1Char('\n');
+    } else if (!c.notes.isEmpty()) {
+        for (const QString &n : c.notes) t += n + QLatin1Char('\n');
+        t += QLatin1Char('\n');
     }
     t += QStringLiteral("COMPOUNDS\n");
     for (const CompoundRow &r : c.compounds) {

@@ -82,7 +82,8 @@ FileSuggestion suggestFilingFor(const QString &path, const QString &relativePath
     else if (enc == QStringConverter::Utf8 && raw.size() >= 4 && raw[0] == 0 && raw[2] == 0 && raw[1] != 0) enc = QStringConverter::Utf16BE;
     QString head = QStringDecoder(enc)(raw);
     if (head.startsWith(QChar(0xFEFF))) head.remove(0, 1);
-    if (head.toUpper().contains(QLatin1String("EMSA/MAS"))) s.technique = Technique::EDS, s.techniqueFromContent = true;
+    const bool emsaStart = enc == QStringConverter::Utf8 || head.trimmed().startsWith(QLatin1Char('#'));   // UTF-16: it begins "#FORMAT : EMSA/MAS", not binary
+    if (emsaStart && head.toUpper().contains(QLatin1String("EMSA/MAS"))) s.technique = Technique::EDS, s.techniqueFromContent = true;
     else if (head.startsWith(QLatin1String("Dataset")) && head.contains(QLatin1String("Binding Energy"))) s.technique = Technique::XPS, s.techniqueFromContent = true;
     return s;
 }

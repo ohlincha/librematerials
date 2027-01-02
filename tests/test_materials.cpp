@@ -1272,6 +1272,24 @@ void testFilesCheck() {
     const QVector<ImportRow> rows = scanFolder(d.filePath("s"));
     check(rows.size() == 2 && std::none_of(rows.cbegin(), rows.cend(), [](const ImportRow &r) { return !r.sidecars.isEmpty(); })
               && std::any_of(rows.cbegin(), rows.cend(), [](const ImportRow &r) { return r.technique == Technique::EDS; }), "files check: UTF-16 EMSA beside an XRD scan; project files in capitals skipped");
+
+    // codex 01-02: a missing measurement counts in nothing (amounts, evidence, sample count) and is named
+    {
+        Measurement gone = x;
+        gone.stale = QStringLiteral("file missing");
+        gone.part = QStringLiteral("B");
+        Measurement here = x;
+        here.part = QStringLiteral("A");
+        const Combined with = combine({QStringLiteral("LiFePO4")}, 1, QString(), {&here, &gone});
+        const Combined alone = combine({QStringLiteral("LiFePO4")}, 1, QString(), {&here});
+        check(with.composition.valid == alone.composition.valid && with.composition.why == alone.composition.why, "files check: a missing measurement of another part does not stop the amounts");
+        check(with.notes.join(' ').contains(QStringLiteral("file missing")), "files check: the missing file is named");
+        const Combined none = combine({QStringLiteral("LiFePO4")}, 1, QString(), {&gone});
+        check(none.compounds.value(0).status != Status::Confirmed && combinedText(none).contains(QStringLiteral("file missing")), "files check: its evidence is not used, and the text says so");
+    }
+    // a binary file with UTF-16 "EMSA/MAS" inside is not an EDS export
+    put(d.filePath("b/bin"), QByteArray("\x01\x00\x02\x00", 4) + utf16(QStringLiteral("x EMSA/MAS"), false));
+    check(suggestFilingFor(d.filePath("b/bin"), "b/bin").technique != Technique::EDS, "files check: binary with UTF-16 words is no EMSA");
 }
 
 int main(int argc, char **argv) {
