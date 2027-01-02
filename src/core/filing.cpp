@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QStringDecoder>
 
 namespace lm {
 
@@ -74,9 +75,15 @@ FileSuggestion suggestFilingFor(const QString &path, const QString &relativePath
     if (!ext.isEmpty() && ext != QLatin1String("txt") && ext != QLatin1String("csv") && ext != QLatin1String("msa") && ext != QLatin1String("emsa")) return s;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) return s;
-    const QByteArray head = f.read(600);
-    if (head.toUpper().contains("EMSA/MAS")) s.technique = Technique::EDS, s.techniqueFromContent = true;
-    else if (head.startsWith("Dataset") && head.contains("Binding Energy")) s.technique = Technique::XPS, s.techniqueFromContent = true;
+    const QByteArray raw = f.read(600);
+    // the same words in UTF-16 (Windows "Unicode") or after a byte-order mark
+    QStringConverter::Encoding enc = QStringConverter::encodingForData(raw).value_or(QStringConverter::Utf8);
+    if (enc == QStringConverter::Utf8 && raw.size() >= 4 && raw[1] == 0 && raw[3] == 0 && raw[0] != 0) enc = QStringConverter::Utf16LE;
+    else if (enc == QStringConverter::Utf8 && raw.size() >= 4 && raw[0] == 0 && raw[2] == 0 && raw[1] != 0) enc = QStringConverter::Utf16BE;
+    QString head = QStringDecoder(enc)(raw);
+    if (head.startsWith(QChar(0xFEFF))) head.remove(0, 1);
+    if (head.toUpper().contains(QLatin1String("EMSA/MAS"))) s.technique = Technique::EDS, s.techniqueFromContent = true;
+    else if (head.startsWith(QLatin1String("Dataset")) && head.contains(QLatin1String("Binding Energy"))) s.technique = Technique::XPS, s.techniqueFromContent = true;
     return s;
 }
 

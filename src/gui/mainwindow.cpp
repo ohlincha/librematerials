@@ -603,6 +603,9 @@ bool MainWindow::openProject(const QString &path) {
     }
     QSettings().setValue(QStringLiteral("files/last"), QFileInfo(path).absolutePath());
     setMaterial(m, path, false);
+    int missing = 0;
+    for (const Component &c : m.components) for (const Stage &s : c.stages) for (const Specimen &sp : s.specimens) for (const Measurement &x : sp.measurements) missing += !x.stale.isEmpty();
+    if (missing) m_status->setText(QStringLiteral("%1 file(s) not where the project says they are: their earlier results are kept but no longer count in the amounts; remove them or find the files.").arg(missing));
     return true;
 }
 

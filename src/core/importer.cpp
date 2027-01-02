@@ -90,7 +90,7 @@ QVector<ImportRow> scanFolder(const QString &folder, int maxFiles, bool *truncat
         const QString rel = root.relativeFilePath(p);
         if (rel.startsWith(QLatin1Char('.')) || rel.contains(QLatin1String("/."))) continue;
         const QString fn = QFileInfo(rel).fileName();
-        if (fn.endsWith(QLatin1String(".lmproj")) || fn.endsWith(QLatin1String(".lmsample")) || fn.startsWith(QLatin1String("~$"))
+        if (fn.endsWith(QLatin1String(".lmproj"), Qt::CaseInsensitive) || fn.endsWith(QLatin1String(".lmsample"), Qt::CaseInsensitive) || fn.startsWith(QLatin1String("~$"))
             || fn.compare(QLatin1String("Thumbs.db"), Qt::CaseInsensitive) == 0 || fn.compare(QLatin1String("desktop.ini"), Qt::CaseInsensitive) == 0) continue;
         if (rows.size() >= maxFiles) {
             if (truncated) *truncated = true;

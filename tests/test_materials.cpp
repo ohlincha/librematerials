@@ -283,6 +283,8 @@ void testExampleAndProject() {
         QString err;
         const QString file = q.filePath("a.json"), old = q.filePath("old.json");
         check(saveProject(full, file, &err), "project written");
+        for (const Stage &s : full.components[0].stages) for (const Specimen &sp : s.specimens) for (const Measurement &x : sp.measurements)   // the example's files, so that its results count
+            if (!x.file.isEmpty()) { QDir().mkpath(QFileInfo(q.filePath(x.file)).path()); QFile h(q.filePath(x.file)); h.open(QIODevice::WriteOnly); }
         Material back, before;
         check(loadProject(file, &back, &err) && amountOf(cell(amountsOf(back, 0), "LiFePO4")) == amountOf(cell(known, "LiFePO4")), "project file keeps the mass changes");
         QFile f(file), g(old);
@@ -1122,6 +1124,116 @@ void testReview() {
     check(std::abs(tiWt - 60) < 2 && std::abs(tiTable - 60) < 0.01, "review 5: anatase + rutile: 60 wt% TiO2 in the amounts and the XRD column");
 }
 
+// files check 2027-01-02: the project file, its round trip and the folder scan with awkward names, encodings and moved files
+void testFilesCheck() {
+    auto put = [](const QString &path, const QByteArray &data) {
+        QDir().mkpath(QFileInfo(path).path());
+        QFile f(path);
+        f.open(QIODevice::WriteOnly), f.write(data), f.close();
+    };
+    auto read = [](const QString &path) { QFile f(path); f.open(QIODevice::ReadOnly); return f.readAll(); };
+    QTemporaryDir d;
+    const QString dir = d.filePath(QStringLiteral("prov mapp é/ü 1"));
+    const QString scan = dir + QStringLiteral("/data/skan, \"A\" å.xy"), side = dir + QStringLiteral("/data/skan, \"A\" å.png"), cif = dir + QStringLiteral("/data/ref é.cif");
+    put(scan, "10 1\n20 2\n"), put(side, "p"), put(cif, "data_x\n");
+    Material m = Material::single(QStringLiteral("LFP \"blå\", 1; a\\b"));
+    m.chemistry = QStringLiteral("LFP"), m.composition = QStringLiteral("LiFePO4 90, C 5, PVDF 5"), m.structures << cif;
+    Stage &st = m.components[0].stages[0];
+    st.treatment = QStringLiteral("heated, \"fast\""), st.parameters << Field{QStringLiteral("T"), QStringLiteral("550 °C")} << Field{QStringLiteral("gas"), kNotStated};
+    Specimen sp;
+    sp.name = QStringLiteral("piece ; 1"), sp.prep << QStringLiteral("on foil, dried") << QString();
+    Measurement x;
+    x.technique = Technique::XRD, x.file = scan, x.sidecars << side, x.weight = Weight::WithCare, x.weightReason = QStringLiteral("one line, \"weak\"");
+    x.conditions << Field{QStringLiteral("λ"), QStringLiteral("1,5406 Å")} << Field{QStringLiteral("empty"), QString()};
+    x.amountWeight = Weight::WithCare, x.amountVerdict = QStringLiteral("Check");
+    x.amounts << Amount{QStringLiteral("Fe"), {}, 14.285714285714286, Weight::WithCare, QStringLiteral("r"), false, 0.1} << Amount{QStringLiteral("O"), {}, 0, Weight::NotReportable, {}, true, NAN};
+    x.shares << PhaseShare{QStringLiteral("LiFePO4"), 95.123456789012, 1.5, 93.2, NAN, NAN, QStringLiteral("or FePO4"), QStringLiteral("1 line")}
+             << PhaseShare{QStringLiteral("Li3PO4"), NAN, NAN, NAN, NAN, 0.7, {}, {}};
+    x.evidence << Evidence{QStringLiteral("LiFePO4"), Seen::Present, QStringLiteral("all lines"), true} << Evidence{QStringLiteral("Li3PO4"), Seen::Absent, {}, false};
+    x.by = QStringLiteral("XX"), x.date = QStringLiteral("2026-12-21"), x.note = QStringLiteral("line 1\nline 2, \"q\"\t;");
+    sp.measurements << x;
+    Measurement t;
+    t.technique = Technique::TGA, t.file = scan, t.part = QStringLiteral("run 2"), t.mass = {QStringLiteral("air"), 1.25, 4.0, -13.6, 3.9, 900, true, 420.5};
+    sp.measurements << t;
+    st.specimens << sp;
+
+    // save, open, save: the same file, the same paths
+    const QString proj = dir + QStringLiteral("/sample é, 1.lmproj");
+    QString err;
+    check(saveProject(m, proj, &err), "files check: saved to a folder with spaces and non-ASCII");
+    Material back;
+    check(loadProject(proj, &back, &err), "files check: opened again");
+    check(projectData(back, proj) == read(proj), "files check: save, open, save gives the same file");
+    const Measurement *bx = back.components.value(0).stages.value(0).specimens.isEmpty() ? nullptr : &back.components[0].stages[0].specimens[0].measurements[0];
+    check(bx && bx->file == scan && bx->sidecars == QStringList{side} && back.structures == QStringList{cif} && bx->stale.isEmpty(), "files check: the paths come back as they were");
+    check(back.name == m.name && bx && bx->note == x.note && bx->conditions.size() == 2 && bx->conditions[1].value.isEmpty() && bx->shares.size() == 2 && bx->shares[0].wt == x.shares[0].wt
+              && std::isnan(bx->shares[1].wt) && bx->amounts.size() == 2 && bx->amounts[0].at == x.amounts[0].at, "files check: names, notes and numbers exactly");
+
+    // a project file with a byte-order mark opens as the same; a cut-off one is refused with a reason
+    const QByteArray text = read(proj);
+    put(dir + QStringLiteral("/bom.lmproj"), QByteArray("\xEF\xBB\xBF") + text);
+    Material bom;
+    check(loadProject(dir + QStringLiteral("/bom.lmproj"), &bom, &err) && projectData(bom, proj) == text, "files check: UTF-8 with a byte-order mark");
+    for (const qsizetype cut : {qsizetype(10), text.size() / 3, text.size() / 2, text.size() - 3}) {
+        put(dir + QStringLiteral("/cut.lmproj"), text.left(cut));
+        Material c;
+        err.clear();
+        check(!loadProject(dir + QStringLiteral("/cut.lmproj"), &c, &err) && !err.isEmpty(), "files check: a cut-off project is refused with a reason");
+    }
+    {
+        const QString u16 = QString::fromUtf8(text);
+        QByteArray b("\xFF\xFE");
+        b.append(reinterpret_cast<const char *>(u16.utf16()), u16.size() * 2);
+        put(dir + QStringLiteral("/u16.lmproj"), b);
+        Material u;
+        err.clear();
+        const bool ok = loadProject(dir + QStringLiteral("/u16.lmproj"), &u, &err);
+        check(ok ? projectData(u, proj) == text : !err.isEmpty(), "files check: UTF-16 project: the same, or refused with a reason");
+    }
+
+    // a data file moved away: said, and its stored numbers count in no amounts
+    check(QFile::rename(scan, scan + QStringLiteral(".moved")), "files check: moved");
+    Material gone;
+    check(loadProject(proj, &gone, &err), "files check: opens without its data file");
+    const Stage &gs = gone.components[0].stages[0];
+    check(gs.specimens[0].measurements[0].stale == QLatin1String("file missing") && gs.specimens[0].measurements[1].stale == QLatin1String("file missing"), "files check: a missing data file is marked");
+    {
+        const Preset p = presetFor("LFP");
+        const auto ms = stageMeasurements(gs);
+        const Combined c = combine(compoundRows(p, ms), int(p.compounds.size()), gone.composition, ms);
+        check(std::any_of(c.notes.cbegin(), c.notes.cend(), [](const QString &n) { return n.contains(QLatin1String("file missing")); }), "files check: the results say the file is missing");
+    }
+    check(projectData(gone, proj) == text, "files check: saving it keeps the stored results and the path");
+    check(QFile::rename(scan + QStringLiteral(".moved"), scan), "files check: moved back");
+    check(loadProject(proj, &gone, &err) && gone.components[0].stages[0].specimens[0].measurements[0].stale.isEmpty(), "files check: found again, not marked");
+
+    // text files recognised by their content in UTF-16, after a byte-order mark, in Latin-1
+    auto utf16 = [](const QString &s, bool bom) {
+        QByteArray b = bom ? QByteArray("\xFF\xFE") : QByteArray();
+        return b.append(reinterpret_cast<const char *>(s.utf16()), s.size() * 2);
+    };
+    const QString emsa = QStringLiteral("#FORMAT      : EMSA/MAS Spectral Data File\r\n#VERSION     : 1.0\r\n#TITLE       : Spot é\r\n");
+    put(d.filePath("c/a.txt"), utf16(emsa, true));
+    put(d.filePath("c/b.txt"), utf16(emsa, false));
+    put(d.filePath("c/c.txt"), emsa.toLatin1());
+    put(d.filePath("c/d.txt"), QByteArray("\xEF\xBB\xBF") + "Dataset\tregion 1\r\nBinding Energy (eV)\tCounts\r\n");
+    put(d.filePath("c/e.txt"), "Dataset\nBinding Energy\n");
+    put(d.filePath("c/f.txt"), utf16(QStringLiteral("2theta\tI\r\n10,0\t1\r\n"), true));
+    check(suggestFilingFor(d.filePath("c/a.txt"), "c/a.txt").technique == Technique::EDS, "files check: EMSA in UTF-16 with a byte-order mark");
+    check(suggestFilingFor(d.filePath("c/b.txt"), "c/b.txt").technique == Technique::EDS, "files check: EMSA in UTF-16 without one");
+    check(suggestFilingFor(d.filePath("c/c.txt"), "c/c.txt").technique == Technique::EDS, "files check: EMSA in Latin-1");
+    check(suggestFilingFor(d.filePath("c/d.txt"), "c/d.txt").technique == Technique::XPS, "files check: an XPS export after a byte-order mark");
+    check(suggestFilingFor(d.filePath("c/e.txt"), "c/e.txt").technique == Technique::XPS, "files check: an XPS export as before");
+    check(suggestFilingFor(d.filePath("c/f.txt"), "c/f.txt").technique == Technique::Other, "files check: other UTF-16 text: nothing made up");
+
+    // the folder scan: a UTF-16 EMSA export beside an XRD scan is its own measurement; a project file in capitals is no measurement
+    touch(d, {"s/sample.brml", "s/OLD.LMPROJ", "s/copy.LmSample"});
+    put(d.filePath("s/sample.txt"), utf16(emsa, true));
+    const QVector<ImportRow> rows = scanFolder(d.filePath("s"));
+    check(rows.size() == 2 && std::none_of(rows.cbegin(), rows.cend(), [](const ImportRow &r) { return !r.sidecars.isEmpty(); })
+              && std::any_of(rows.cbegin(), rows.cend(), [](const ImportRow &r) { return r.technique == Technique::EDS; }), "files check: UTF-16 EMSA beside an XRD scan; project files in capitals skipped");
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     testModel();
@@ -1142,6 +1254,7 @@ int main(int argc, char **argv) {
     testCombine();
     testOldFile();
     testReview();
+    testFilesCheck();
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

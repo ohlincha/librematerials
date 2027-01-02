@@ -221,6 +221,12 @@ bool loadProject(const QString &path, Material *m, QString *error) {
         return false;
     }
     *m = fromJson(d.object(), QFileInfo(path).absolutePath());
+    // a data file moved or deleted since: its stored result is kept, told, and counts in no amounts until it is found again
+    for (Component &c : m->components)
+        for (Stage &s : c.stages)
+            for (Specimen &sp : s.specimens)
+                for (Measurement &x : sp.measurements)
+                    if (!x.file.isEmpty() && !QFileInfo::exists(x.file)) x.stale = QStringLiteral("file missing");
     return true;
 }
 
