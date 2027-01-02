@@ -167,7 +167,7 @@ void Theme::addAppearanceMenu(QMenuBar *bar, QWidget *window) {
     auto *group = new QActionGroup(look);
     const QString cur = QSettings().value(QStringLiteral("gui/theme"), QStringLiteral("dark")).toString();
     const std::pair<const char *, const char *> items[] = {
-        {"light", "&Light"}, {"dark", "&Dark"}, {"system", "Follow the &desktop"}};
+        {"light", "&Light"}, {"dark", "&Dark"}, {"system", "Same as the &desktop"}};
     for (const auto &[id, text] : items) {
         QAction *a = look->addAction(QString::fromLatin1(text));
         a->setCheckable(true);

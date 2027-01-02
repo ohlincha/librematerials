@@ -1,5 +1,6 @@
-## Not released
+## 0.2.6 (2 January 2027)
 
+- Settings ▸ Appearance: "Same as the desktop" (was "Follow the desktop"); the saved setting is unchanged.
 - EDS: an EMSA export saved as UTF-16 (little or big endian, with a byte-order mark or without) is read like a plain-text one
   (0.2.5 refused it), also with blank lines first; one cut short by a byte is refused as damaged. Needs LibreEDS with this change (cmake/sisters.txt).
 - A .dta file is taken for a Gamry file only when its first lines are a Gamry header (EXPLAIN, or the experiment's name, then a TAG line; any case), whatever its

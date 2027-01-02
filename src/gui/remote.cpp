@@ -367,7 +367,7 @@ Remote::Remote(MainWindow *w) : QObject(w), w_(w) {
     });
     addReferences();
     add("theme", "light|dark|system", "Settings ▸ Appearance", "theme light", [this](const QStringList &a) {
-        const QStringList n{u("light"), u("dark"), u("system")}, text{u("Light"), u("Dark"), u("Follow the desktop")};
+        const QStringList n{u("light"), u("dark"), u("system")}, text{u("Light"), u("Dark"), u("Same as the desktop")};
         const int k = find(n, a.value(0));
         if (k < 0) return no(u("Which?"), n);
         for (QMenu *m : w_->m_settingsMenu->findChildren<QMenu *>())
@@ -935,7 +935,7 @@ void Remote::bind() {
     // the longer names first: "New sample from a folder" before "New sample"
     const std::pair<const char *, const char *> entries[] = {{"New sample from a folder", "import"}, {"New sample", "new"}, {"Open", "open"}, {"Save", "save"},
         {"Expected composition", "composition"}, {"Export results", "export"}, {"Make a copy to send", "send"}, {"Analyse everything again", "analyse"}, {"Example sample", "open"},
-        {"Quit", "quit"}, {"Light", "theme"}, {"Dark", "theme"}, {"Follow the desktop", "theme"}, {"Search the open database", "search"}, {"For this sample", "references"},
+        {"Quit", "quit"}, {"Light", "theme"}, {"Dark", "theme"}, {"Same as the desktop", "theme"}, {"Search the open database", "search"}, {"For this sample", "references"},
         {"Own folder", "references"}, {"Instructions", "help"}, {"Methods and references", "help"}, {"About", "help"}};
     for (const QMenu *m : w.menuBar()->findChildren<QMenu *>())
         for (QAction *a : m->actions())
