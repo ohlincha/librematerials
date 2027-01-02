@@ -271,6 +271,7 @@ bool unpackSample(const QString &packed, const QString &folder, QString *project
                     only(x.file);
                     for (QString &side : x.sidecars) only(side);
                 }
+    for (QString &f : m.structures) only(f);   // the sample's reference structures too
     QSaveFile clean(dir.filePath(QLatin1String(kProject)));
     const QByteArray text = QJsonDocument(toJson(m, QString())).toJson(QJsonDocument::Indented);
     if (!clean.open(QIODevice::WriteOnly) || clean.write(text) != text.size() || !clean.commit()) return fail(error, clean.errorString()), undo();

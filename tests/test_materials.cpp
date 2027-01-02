@@ -1124,6 +1124,30 @@ void testReview() {
     check(std::abs(tiWt - 60) < 2 && std::abs(tiTable - 60) < 0.01, "review 5: anatase + rutile: 60 wt% TiO2 in the amounts and the XRD column");
 }
 
+// a zip with stored (uncompressed) entries, written as another program or a forger would
+QByteArray storedZip(const QList<QPair<QString, QByteArray>> &files) {
+    auto crc = [](const QByteArray &d) {
+        quint32 c = 0xFFFFFFFFu;
+        for (const char b : d) { c ^= quint8(b); for (int k = 0; k < 8; ++k) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; }
+        return c ^ 0xFFFFFFFFu;
+    };
+    auto p16 = [](QByteArray &b, quint16 v) { b += char(v & 0xFF), b += char(v >> 8); };
+    auto p32 = [&](QByteArray &b, quint32 v) { p16(b, quint16(v & 0xFFFF)), p16(b, quint16(v >> 16)); };
+    QByteArray out, central;
+    for (const auto &f : files) {
+        const QByteArray n = f.first.toUtf8();
+        QByteArray h;
+        p16(h, 20), p16(h, 0x0800), p16(h, 0), p16(h, 0), p16(h, 0x0021), p32(h, crc(f.second)), p32(h, quint32(f.second.size())), p32(h, quint32(f.second.size())), p16(h, quint16(n.size())), p16(h, 0);
+        QByteArray c("PK\x01\x02", 4);
+        p16(c, 20), c += h, p16(c, 0), p16(c, 0), p16(c, 0), p32(c, 0), p32(c, quint32(out.size()));
+        central += c + n;
+        out += QByteArray("PK\x03\x04", 4) + h + n + f.second;
+    }
+    QByteArray e("PK\x05\x06", 4);
+    p16(e, 0), p16(e, 0), p16(e, quint16(files.size())), p16(e, quint16(files.size())), p32(e, quint32(central.size())), p32(e, quint32(out.size())), p16(e, 0);
+    return out + central + e;
+}
+
 // files check 2027-01-02: the project file, its round trip and the folder scan with awkward names, encodings and moved files
 void testFilesCheck() {
     auto put = [](const QString &path, const QByteArray &data) {
@@ -1225,6 +1249,22 @@ void testFilesCheck() {
     check(suggestFilingFor(d.filePath("c/d.txt"), "c/d.txt").technique == Technique::XPS, "files check: an XPS export after a byte-order mark");
     check(suggestFilingFor(d.filePath("c/e.txt"), "c/e.txt").technique == Technique::XPS, "files check: an XPS export as before");
     check(suggestFilingFor(d.filePath("c/f.txt"), "c/f.txt").technique == Technique::Other, "files check: other UTF-16 text: nothing made up");
+
+    // a sent sample may name only files that came with it: its reference structures too
+    {
+        const QString outside = d.filePath(QStringLiteral("receiver's own.cif"));
+        put(outside, "data_own\n");
+        const QByteArray json = QStringLiteral("{\"format\":\"LibreMaterials project\",\"version\":1,\"name\":\"x\",\"structures\":[\"%1\",\"../../up.cif\",\"structures/1 a.cif\"],"
+                                               "\"components\":[{\"name\":\"material\",\"stages\":[{\"name\":\"s\",\"specimens\":[{\"name\":\"p\",\"measurements\":[{\"technique\":\"XRD\",\"file\":\"data/001/a.xy\"}]}]}]}]}")
+                                    .arg(outside).toUtf8();
+        put(d.filePath("forged.lmsample"), storedZip({{QStringLiteral("data/001/a.xy"), QByteArray("10 1\n")}, {QStringLiteral("structures/1 a.cif"), QByteArray("data_a\n")}, {QStringLiteral("sample.lmproj"), json}}));
+        QString project;
+        Material got;
+        check(unpackSample(d.filePath("forged.lmsample"), d.filePath("forged"), &project, &err) && loadProject(project, &got, &err), "files check: a sent sample written by another program opens");
+        bool inside = got.structures.size() == 3;
+        for (const QString &f : got.structures) inside &= QDir::cleanPath(f).startsWith(d.filePath("forged") + "/");
+        check(inside && got.structures.value(2) == d.filePath("forged/structures/1 a.cif"), "files check: its structures name nothing outside its folder");
+    }
 
     // the folder scan: a UTF-16 EMSA export beside an XRD scan is its own measurement; a project file in capitals is no measurement
     touch(d, {"s/sample.brml", "s/OLD.LMPROJ", "s/copy.LmSample"});
