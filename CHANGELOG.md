@@ -5,6 +5,11 @@
 - A .dta file is taken for a Gamry file only when its first lines are a Gamry header (EXPLAIN, then a TAG line), whatever its
   name or folder; another program's .dta is listed and shown as "Not read: not a Gamry data file" (before, every .dta was
   filed as electrochemistry by its extension alone).
+- A saved copy of the example sample opens like the original: amounts shown, no "file missing", still marked simulated (in the
+  title, the status line, `state`, and the exported results).
+- A project written by a newer version opens with a note that some entries are not shown, naming them (`state`: `not_shown`;
+  also in the exported results). Those entries, and values this version does not know (a new method), are kept and written
+  back unchanged when it is saved, also into a sent copy; the format version stays the newer one.
 
 # 0.2.5 (2 January 2027)
 

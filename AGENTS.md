@@ -23,6 +23,7 @@ where there is a question, `choices`. Exit code: 0 done, 1 refused, 2 no window.
     librematerials-cli --remote search LiFePO4 --online   # goes online only with --online; then search list, search add N
     librematerials-cli --remote picture window.png
 
+- `state`: `example` is true for the example and for a saved copy of it (simulated data); `not_shown` lists what a newer version wrote that this one does not show (kept and saved unchanged).
 - Unsaved changes are a question: `save`, or the same command with `--discard`.
 - Rows are counted from 1, as shown; `table` first. Files folded away below the table come with `silent show`.
 - In `results`, read `all_methods_valid`, `all_methods_why` and `all_methods_notes` before the amounts; an amount can hold only under a condition ("if no carbon black").
