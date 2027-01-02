@@ -1468,6 +1468,28 @@ void testKeptEverywhere() {
         f.open(QIODevice::WriteOnly), f.write(QJsonDocument(o1).toJson()), f.close();
     }
     check(loadProject(in, &old1, &err) && old1.type == SampleType::Cell, "kept: an older file's \"... cell\" is still a cell");
+    check(!notShownText(old1).contains("newer version") && notShownText(old1).contains("not shown here"), ("kept: a version-1 file is not called newer: " + notShownText(old1).toUtf8()).constData());
+    {   // kept entries go back where they stood; a non-object entry stays as it was
+        QJsonObject o2 = o;
+        QJsonObject mm = m0, am = mm["amounts"].toObject();
+        QJsonArray ls = am["lines"].toArray();
+        ls.prepend(ls.takeAt(1));   // the line without a value first
+        am["lines"] = ls, mm["amounts"] = am;
+        QJsonObject c0 = o["components"].toArray()[0].toObject(), st = c0["stages"].toArray()[0].toObject(), sp = st["specimens"].toArray()[0].toObject();
+        sp["measurements"] = QJsonArray{mm, m1}, st["specimens"] = QJsonArray{sp}, c0["stages"] = QJsonArray{st};
+        o2["components"] = QJsonArray{QJsonObject{{"name", "future part"}, {"future_parts", QJsonArray{1}}}, c0, QJsonValue("odd entry")};
+        QFile f(in);
+        f.open(QIODevice::WriteOnly), f.write(QJsonDocument(o2).toJson()), f.close();
+        Material n2;
+        check(loadProject(in, &n2, &err) && reread(n2) == o2, ("kept: places kept, a text entry kept: " + QJsonDocument(reread(n2)).toJson(QJsonDocument::Compact)).constData());
+        // every component without stages: the sample's own entries stay, no made-up component is saved
+        QJsonObject o3 = o2;
+        o3["components"] = QJsonArray{QJsonObject{{"name", "future part"}, {"future_parts", QJsonArray{1}}}};
+        o3["maker"] = "Lab", o3["chemistry"] = "LFP", o3["composition"] = "LiFePO4 90, C 10", o3["type"] = "powder";
+        f.open(QIODevice::WriteOnly | QIODevice::Truncate), f.write(QJsonDocument(o3).toJson()), f.close();
+        Material n3;
+        check(loadProject(in, &n3, &err) && n3.components.size() == 1 && reread(n3) == o3, ("kept: only stage-less components: saved unchanged: " + QJsonDocument(reread(n3)).toJson(QJsonDocument::Compact)).constData());
+    }
 
     // 2. analysed again: a fresh result keeps the unknown entries of the old one, inside too
     const Measurement &was = n.components[0].stages[0].specimens[0].measurements[0];

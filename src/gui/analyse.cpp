@@ -87,7 +87,9 @@ QVector<Measurement> analyseFile(const QString &path, Technique technique, const
                                                : false) {
         got << x;
     }
-    if (QFileInfo(path).suffix().compare(QLatin1String("dta"), Qt::CaseInsensitive) == 0 && !isGamryDta(path)) {   // whatever it was called
+    // a .dta that no reader took: said plainly when it is not a Gamry file (a missing or unreadable file keeps its own reason)
+    if (got.isEmpty() && QFileInfo(path).suffix().compare(QLatin1String("dta"), Qt::CaseInsensitive) == 0 && QFileInfo(path).isReadable()
+        && !isGamryDta(path)) {
         x = Measurement();
         x.weightReason = QStringLiteral("Not read: ") + QString::fromUtf8(kNotGamry);
         got = {x};

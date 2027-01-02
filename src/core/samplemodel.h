@@ -106,6 +106,7 @@ struct Measurement {
     QString stale;                // not saved: why the file could not be analysed again (missing, unreadable, ...); its result then enters no amounts
     QJsonObject extra, amountsExtra;   // a newer version's entries of the measurement and of its "amounts"
     QJsonArray amountsKept;            // amount lines this version cannot use (no value): written back unchanged
+    QList<int> amountsKeptAt;          // where each stood among the lines read (written back there)
 };
 bool hasResult(const Measurement &m);   // it holds some answer: evidence, a summary, amounts, phase shares or mass changes
 QString verdictText(const Measurement &m);   // its program's own answer, else the weight in words
@@ -136,6 +137,7 @@ struct Component {
     QString name;                 // "cathode", "anode", "separator", "electrolyte extract"; "material" when single
     QVector<Stage> stages;
     QJsonObject extra;
+    bool placeholder = false;     // made on opening a file whose components all lack stages: not saved while it holds nothing
     QVector<int> children(int stage) const;   // stages whose parent is `stage`
     QVector<int> path(int stage) const;       // from the first stage to `stage`
     bool contains(int ancestor, int stage) const;   // ancestor is stage, or stage was made from it
@@ -154,6 +156,7 @@ struct Material {
     bool simulated = false;       // the example sample, or a saved copy of it: made-up data, no files to look for
     QJsonObject extra;            // a newer version's entries (and its format version)
     QJsonArray componentsKept;    // components without a stage (a newer version's?): not shown, written back unchanged
+    QList<int> componentsKeptAt;  // where each stood among the components read
     QStringList notShown;         // not saved: what a newer version wrote that this one does not show (kept in extra)
     static Material single(const QString &name);   // one component, one stage: a sample without history
 };

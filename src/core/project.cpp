@@ -14,6 +14,12 @@ namespace {
 const QStringList kTechniques{"XRD", "XPS", "EDS", "Raman", "IR", "TGA", "Echem", "Cycling", "NMR", "SEM", "Other"};
 const QStringList kWeights{"full", "with care", "not reportable", "not checked"};
 const QStringList kRedo{"none", "refit", "remeasure"};
+
+// entries kept unread go back where they stood among those read (at: their places, in order)
+QJsonArray withKept(QJsonArray shown, const QJsonArray &kept, const QList<int> &at) {
+    for (int i = 0; i < kept.size(); ++i) shown.insert(std::min<qsizetype>(at.value(i, shown.size()), shown.size()), kept[i]);
+    return shown;
+}
 const QStringList kSeen{"present", "possible", "hidden", "absent"};
 const QStringList kTypes{"cell", "reference sheet", "other"};
 
@@ -82,6 +88,7 @@ QJsonObject toJson(const Material &m, const QString &projectDir) {
     const QDir dir(projectDir);
     QJsonArray comps;
     for (const Component &c : m.components) {
+        if (c.placeholder && c.stages.size() == 1 && c.stages[0].specimens.isEmpty()) continue;   // made on opening, still empty
         QJsonArray stages;
         for (const Stage &s : c.stages) {
             QJsonArray specs;
@@ -103,7 +110,7 @@ QJsonObject toJson(const Material &m, const QString &projectDir) {
                         QJsonArray am;
                         for (const Amount &a : x.amounts)
                             am << withExtra(QJsonObject{{"element", a.element}, {"line", a.line}, {"at", a.at}, {"weight", put(kWeights, a.weight, Weight::NotChecked, a.extra, "weight")}, {"reason", a.reason}, {"mixed", a.mixed}, {"s", std::isfinite(a.s) ? QJsonValue(a.s) : QJsonValue()}}, a.extra);
-                        for (const QJsonValue &v : x.amountsKept) am << v;
+                        am = withKept(am, x.amountsKept, x.amountsKeptAt);
                         o["amounts"] = withExtra(QJsonObject{{"weight", put(kWeights, x.amountWeight, Weight::NotChecked, x.amountsExtra, "weight")}, {"verdict", x.amountVerdict},
                                                              {"reason", x.amountReason}, {"todo", x.amountTodo}, {"lines", am}}, x.amountsExtra);
                     }
@@ -144,7 +151,7 @@ QJsonObject toJson(const Material &m, const QString &projectDir) {
         }
         comps << withExtra(QJsonObject{{"name", c.name}, {"stages", stages}}, c.extra);
     }
-    for (const QJsonValue &v : m.componentsKept) comps << v;
+    comps = withKept(comps, m.componentsKept, m.componentsKeptAt);
     QJsonArray structures;
     for (const QString &f : m.structures) structures << (projectDir.isEmpty() || QFileInfo(f).isRelative() ? f : dir.relativeFilePath(f));
     QJsonObject o{{"format", "LibreMaterials project"}, {"version", std::max(1, m.extra["version"].toInt(1))}, {"name", m.name},   // a newer file keeps its number
@@ -171,7 +178,9 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
         const QString f = v.toString();
         m.structures << (projectDir.isEmpty() || QFileInfo(f).isAbsolute() ? f : QDir::cleanPath(QDir(projectDir).filePath(f)));
     }
-    for (const auto &cv_ : o["components"].toArray()) {
+    const QJsonArray compsRead = o["components"].toArray();
+    for (int ci = 0; ci < compsRead.size(); ++ci) {
+            const QJsonValue cv_ = compsRead[ci];
             const QJsonObject cv = cv_.toObject();
         Component c;
         c.extra = r.rest(cv, {"name", "stages"}, "component");
@@ -207,11 +216,13 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
                     x.amountsExtra = r.rest(am, {"weight", "verdict", "reason", "todo", "lines"}, "amounts");
                     x.amountWeight = r.pick(kWeights, am, "weight", Weight::NotChecked, &x.amountsExtra, "amounts");
                     x.amountVerdict = am["verdict"].toString(), x.amountReason = am["reason"].toString(), x.amountTodo = am["todo"].toString();
-                    for (const auto &av_ : am["lines"].toArray()) {
+                    const QJsonArray lines = am["lines"].toArray();
+                    for (int li = 0; li < lines.size(); ++li) {
+                        const QJsonValue av_ = lines[li];
                         const QJsonObject av = av_.toObject();
                         if (!av["at"].isDouble() || !(av["at"].toDouble() >= 0 && av["at"].toDouble() <= 100)) {   // missing (or impossible) stays missing, not a measured zero
                             r.rest(av, {"element", "line", "at", "weight", "reason", "mixed", "s"}, "amount");   // (named if unknown)
-                            x.amountsKept << av;   // and written back as it was
+                            x.amountsKept << av_, x.amountsKeptAt << li;   // and written back as it was, where it was
                             continue;
                         }
                         QJsonObject ax = r.rest(av, {"element", "line", "at", "weight", "reason", "mixed", "s"}, "amount");
@@ -249,12 +260,11 @@ Material fromJson(const QJsonObject &o, const QString &projectDir) {
             c.stages << s;
         }
         if (!c.stages.isEmpty()) m.components << c;
-        else m.componentsKept << cv, r.note(QStringLiteral("component \"%1\" without stages").arg(c.name));   // the window needs a stage: not shown, kept
+        else m.componentsKept << cv_, m.componentsKeptAt << ci, r.note(QStringLiteral("component \"%1\" without stages").arg(c.name));   // the window needs a stage: not shown, kept
     }
-    if (m.components.isEmpty()) {
-        Material e = Material::single(m.name);
-        e.simulated = m.simulated, e.extra = m.extra, e.notShown = m.notShown, e.componentsKept = m.componentsKept;
-        m = e;
+    if (m.components.isEmpty()) {   // the window needs a stage: an empty one, not saved unless something is put in it
+        m.components = Material::single(m.name).components;
+        m.components[0].placeholder = !m.componentsKept.isEmpty();
     }
     if (o["version"].toInt(1) > 1 && m.notShown.isEmpty()) m.notShown << QStringLiteral("format version %1").arg(o["version"].toInt());
     return m;
@@ -277,7 +287,7 @@ template <typename T, typename K> void carry(const QVector<T> &old, QVector<T> &
 void keepUnknown(const Measurement &old, Measurement *now) {
     now->extra = without(old.extra, {"weight", "redo"});
     now->amountsExtra = without(old.amountsExtra, {"weight"});
-    now->amountsKept = old.amountsKept;
+    now->amountsKept = old.amountsKept, now->amountsKeptAt = old.amountsKeptAt;
     if (now->mass.extra.isEmpty()) now->mass.extra = old.mass.extra;
     carry(old.conditions, now->conditions, [](const Field &f) { return f.name; }, {});
     carry(old.evidence, now->evidence, [](const Evidence &e) { return e.compound; }, {"seen"});
@@ -287,6 +297,10 @@ void keepUnknown(const Measurement &old, Measurement *now) {
 
 QString notShownText(const Material &m) {
     if (m.notShown.isEmpty()) return {};
+    if (m.extra["version"].toInt(1) <= 1)   // a file of this format version: not a newer program's, only entries the window cannot show
+        return QStringLiteral("%1 entr%2 not shown here (%3). They are kept, and saved unchanged.")
+            .arg(m.notShown.size()).arg(m.notShown.size() == 1 ? "y is" : "ies are")
+            .arg(m.notShown.mid(0, 3).join(QStringLiteral(", ")) + (m.notShown.size() > 3 ? QStringLiteral(", …") : QString()));
     return QStringLiteral("Written by a newer version of LibreMaterials: %1 entr%2 not shown here (%3). They are kept, and saved unchanged.")
         .arg(m.notShown.size()).arg(m.notShown.size() == 1 ? "y is" : "ies are")
         .arg(m.notShown.mid(0, 3).join(QStringLiteral(", ")) + (m.notShown.size() > 3 ? QStringLiteral(", …") : QString()));
