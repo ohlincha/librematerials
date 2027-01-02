@@ -142,6 +142,31 @@ int main(int argc, char **argv) {
     }
     check(run("results")["ok"].toBool(), "results");
     check(!run("gas", {"1", "air"})["ok"].toBool(), "the example's gases are fixed");
+    {   // a saved copy of the example works like the original: amounts shown, no file missing, still marked simulated
+        run("sample", {"1"});
+        const QJsonObject before = run("results");
+        check(run("save", {"example-copy.lmproj"})["ok"].toBool(), "the example saved");
+        o = run("open", {"example-copy.lmproj", "--discard"});
+        check(o["ok"].toBool() && o["example"].toBool() && !o["status"].toString().contains("not where"), "the saved example opens as the example, marked simulated: " + o["status"].toString());
+        run("sample", {"1"});
+        const QJsonObject after = run("results");
+        check(after == before && after["simulated"].toBool(), "the saved example: the same results as the original");
+        check(w.windowTitle().contains("(simulated)"), "the saved example: the title says simulated");
+        // a newer version's file: a note, the entries named, and kept when saved over it
+        QFile f(tmp.filePath("example-copy.lmproj"));
+        f.open(QIODevice::ReadOnly);
+        QJsonObject p = QJsonDocument::fromJson(f.readAll()).object();
+        f.close();
+        p["version"] = 2, p["future_entry"] = "kept";
+        write(tmp.filePath("newer.lmproj"), QJsonDocument(p).toJson());
+        o = run("open", {"newer.lmproj", "--discard"});
+        check(o["ok"].toBool() && o["not_shown"].toArray().contains(QJsonValue("sample future_entry")) && o["status"].toString().contains("newer version"), "a newer version's file: the note and what is not shown");
+        check(run("save", {"newer.lmproj", "--replace"})["ok"].toBool(), "a newer version's file: saved over it");
+        QFile g(tmp.filePath("newer.lmproj"));
+        g.open(QIODevice::ReadOnly);
+        const QJsonObject saved = QJsonDocument::fromJson(g.readAll()).object();
+        check(saved["future_entry"].toString() == "kept" && saved["version"].toInt() == 2, "a newer version's file: its entries written back unchanged");
+    }
 
     // a new sample, its files, a sample made from it
     run("view", {"data"});

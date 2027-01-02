@@ -30,6 +30,7 @@
 #include <QDir>
 #include <QFile>
 #include <QHash>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <cmath>
@@ -1332,6 +1333,72 @@ void testFilesCheck() {
     check(suggestFilingFor(d.filePath("b/bin"), "b/bin").technique != Technique::EDS, "files check: binary with UTF-16 words is no EMSA");
 }
 
+// 01-02: a saved example works like the original; a newer version's project keeps what this one does not know
+void testSavedExampleAndNewer() {
+    QTemporaryDir q;
+    QString err;
+    const Material full = exampleMaterial(measureXrdExample(), measureXrdExample(true), measureTgaExampleInert(), measureTgaExampleAir(), measureTgaExampleCycled());
+    const Preset p = presetFor("LFP");
+    auto amounts = [&](const Material &m) {
+        QStringList out;
+        for (int k = 0; k < m.components[0].stages.size(); ++k) {
+            const auto s = stageMeasurements(m.components[0].stages[k]);
+            for (const CompoundRow &r : combine(compoundRows(p, s), int(p.compounds.size()), m.composition, s).compounds) out << r.compound + ": " + amountOf(r) + " " + r.amountText;
+        }
+        return out;
+    };
+    const QString file = q.filePath("example copy.lmproj");   // no data files beside it: the example has none
+    Material back;
+    check(full.simulated && saveProject(full, file, &err) && loadProject(file, &back, &err), "saved example: written and read");
+    bool stale = false;
+    for (const Stage &s : back.components[0].stages) for (const Specimen &sp : s.specimens) for (const Measurement &x : sp.measurements) stale |= !x.stale.isEmpty();
+    check(back.simulated && !stale, "saved example: still simulated, no file missing");
+    check(amounts(back) == amounts(full) && !amounts(back).filter(QRegularExpression("\\d")).isEmpty(), "saved example: the same amounts as the original");
+    check(projectData(back, file) == projectData(full, file), "saved example: saved again the same");
+
+    // a newer version's file: unknown entries and values are named, kept and written back unchanged
+    QJsonObject o = QJsonDocument::fromJson(projectData(full, file)).object();
+    o["version"] = 3;
+    o.remove("simulated");
+    o["future_sample"] = QJsonObject{{"kind", "new"}};
+    QJsonArray comps = o["components"].toArray();
+    QJsonObject c0 = comps[0].toObject();
+    QJsonArray stages = c0["stages"].toArray();
+    QJsonObject s0 = stages[0].toObject();
+    s0["future_stage"] = 7;
+    QJsonArray specs = s0["specimens"].toArray();
+    QJsonObject sp0 = specs[0].toObject();
+    QJsonArray meas = sp0["measurements"].toArray();
+    QJsonObject m0 = meas[0].toObject();
+    m0["future_measurement"] = QJsonArray{1, 2};
+    m0["technique"] = "XRF";
+    QJsonArray ev = m0["evidence"].toArray();
+    if (!ev.isEmpty()) {
+        QJsonObject e0 = ev[0].toObject();
+        e0["future_evidence"] = "x", e0["seen"] = "traces";
+        ev[0] = e0, m0["evidence"] = ev;
+    }
+    meas[0] = m0, sp0["measurements"] = meas, specs[0] = sp0, s0["specimens"] = specs, stages[0] = s0, c0["stages"] = stages, comps[0] = c0, o["components"] = comps;
+    const QString newer = q.filePath("newer.lmproj");
+    {
+        QFile f(newer);
+        f.open(QIODevice::WriteOnly), f.write(QJsonDocument(o).toJson()), f.close();
+    }
+    Material n;
+    check(loadProject(newer, &n, &err) && !n.simulated, "newer file: opens");
+    const QString all = n.notShown.join('|');
+    check(all.contains("future_sample") && all.contains("future_stage") && all.contains("future_measurement") && all.contains("XRF") && (ev.isEmpty() || (all.contains("future_evidence") && all.contains("traces"))),
+          ("newer file: what is not shown is named: " + all.toUtf8()).constData());
+    check(n.components[0].stages[0].specimens[0].measurements[0].technique == Technique::Other && notShownText(n).contains("newer version"), "newer file: an unknown method shows as Other, and the note says why");
+    const QString again = q.filePath("newer again.lmproj");
+    check(saveProject(n, again, &err), "newer file: saved");
+    QFile a(again);
+    a.open(QIODevice::ReadOnly);
+    check(QJsonDocument::fromJson(a.readAll()).object() == o, "newer file: saved back with every entry unchanged");
+    Material plain;
+    check(loadProject(file, &plain, &err) && plain.notShown.isEmpty() && notShownText(plain).isEmpty(), "a file of this version: nothing to say");
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     testModel();
@@ -1353,6 +1420,7 @@ int main(int argc, char **argv) {
     testOldFile();
     testReview();
     testFilesCheck();
+    testSavedExampleAndNewer();
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

@@ -24,6 +24,7 @@
 #include <QBuffer>
 #include <QSaveFile>
 #include <QInputDialog>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QMessageBox>
 #include <QApplication>
@@ -594,6 +595,12 @@ void MainWindow::openDialog() {
     if (!f.isEmpty()) openAny(f);
 }
 
+// a newer version's entries of a measurement that is analysed again: kept, but not its old values of what is analysed now
+static QJsonObject analysedExtra(QJsonObject extra) {
+    extra.remove(QStringLiteral("weight")), extra.remove(QStringLiteral("redo"));
+    return extra;
+}
+
 bool MainWindow::openProject(const QString &path) {
     Material m;
     QString err;
@@ -602,10 +609,13 @@ bool MainWindow::openProject(const QString &path) {
         return false;
     }
     QSettings().setValue(QStringLiteral("files/last"), QFileInfo(path).absolutePath());
-    setMaterial(m, path, false);
+    setMaterial(m, path, m.simulated);   // a saved example opens as the example, marked simulated
     int missing = 0;
     for (const Component &c : m.components) for (const Stage &s : c.stages) for (const Specimen &sp : s.specimens) for (const Measurement &x : sp.measurements) missing += !x.stale.isEmpty();
-    if (missing) m_status->setText(QStringLiteral("%1 file(s) not where the project says they are: their earlier results are kept but no longer count in the amounts; remove them or find the files.").arg(missing));
+    QStringList say;
+    if (!m.notShown.isEmpty()) say << notShownText(m);
+    if (missing) say << QStringLiteral("%1 file(s) not where the project says they are: their earlier results are kept but no longer count in the amounts; remove them or find the files.").arg(missing);
+    if (!say.isEmpty()) m_status->setText(say.join(QStringLiteral(" · ")));
     return true;
 }
 
@@ -632,7 +642,7 @@ bool MainWindow::saveTo(const QString &path, const Put &put) {
         return false;
     }
     m_path = path;
-    m_example = false;
+    m_example = m_material.simulated;   // a saved copy of the example is still simulated
     m_dirty = false;
     QSettings().setValue(QStringLiteral("files/last"), QFileInfo(path).absolutePath());
     refreshTitle();
@@ -642,7 +652,7 @@ bool MainWindow::saveTo(const QString &path, const Put &put) {
 void MainWindow::refreshTitle() {
     QString t = QStringLiteral("LibreMaterials");
     if (m_dirty) t = QStringLiteral("* ") + t;
-    if (!m_path.isEmpty()) t = QFileInfo(m_path).fileName() + QStringLiteral(" · ") + t;
+    if (!m_path.isEmpty()) t = QFileInfo(m_path).fileName() + (m_example ? QStringLiteral(" (simulated)") : QString()) + QStringLiteral(" · ") + t;
     else if (m_example) t = QStringLiteral("Example sample · ") + t;
     setWindowTitle(t);
 }
@@ -891,7 +901,7 @@ void MainWindow::setGas(int row, const QString &gas) {
     const QVector<Measurement> got = analyseFile(old->file, Technique::TGA, old->sidecars, gas);
     if (got.isEmpty() || got[0].mass.atmosphere != gas) return warn(QStringLiteral("Gas of this run"), got.isEmpty() ? QStringLiteral("The run could not be read again.") : got[0].weightReason);
     Measurement now = got[0];
-    now.by = old->by, now.note = old->note;
+    now.by = old->by, now.note = old->note, now.extra = analysedExtra(old->extra);
     if (!old->date.isEmpty()) now.date = old->date;
     *old = now;
     rebuildChart();
@@ -929,7 +939,7 @@ void MainWindow::analyseAgain() {   // after new references or a newer version; 
                         continue;
                     }
                     Measurement g = *mine;
-                    g.file = x.file, g.sidecars = x.sidecars, g.by = x.by, g.note = x.note;
+                    g.file = x.file, g.sidecars = x.sidecars, g.by = x.by, g.note = x.note, g.extra = analysedExtra(x.extra);
                     if (!x.date.isEmpty()) g.date = x.date;
                     x = g;
                 }
@@ -965,6 +975,7 @@ void MainWindow::setTechnique(int row, Technique t) {
     if (!x || x->technique == t) return;
     QVector<Measurement> got = analyseFile(x->file, t, x->sidecars);
     for (Measurement &g : got) g.date = x->date, g.by = x->by, g.note = x->note;
+    if (!got.isEmpty()) got[0].extra = analysedExtra(x->extra), got[0].extra.remove(QStringLiteral("technique"));
     const auto at = m_tableRows[row];
     auto &ms = m_material.components[m_component].stages[m_stage].specimens[at.first].measurements;
     ms[at.second] = got.takeFirst();
@@ -1219,6 +1230,8 @@ QJsonObject MainWindow::resultsObject() const {
     QJsonObject o = combinedObject(c);
     o["sample"] = m_material.name, o["stage"] = m_material.components.value(m_component).stages.value(m_stage).name, o["expected_composition"] = m_material.composition,
     o["program"] = QStringLiteral("LibreMaterials " LIBREMATERIALS_VERSION);
+    if (m_example) o["simulated"] = true;   // the example, or a saved copy of it: made-up data
+    if (!m_material.notShown.isEmpty()) o["not_shown"] = QJsonArray::fromStringList(m_material.notShown);
     return o;
 }
 
@@ -1228,7 +1241,8 @@ bool MainWindow::exportResults(const QString &path, const Put &put) {
     const Combined c = combine(compoundRows(m_preset, ms), int(m_preset.compounds.size()), m_material.composition, ms);
     const QString stage = m_material.components[m_component].stages.value(m_stage).name;
     const QByteArray data = path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) ? QJsonDocument(resultsObject()).toJson()
-                                                                                     : (m_material.name + QStringLiteral(" · ") + stage + QStringLiteral("\n\n") + combinedText(c)).toUtf8();
+                                                                                     : (m_material.name + QStringLiteral(" · ") + stage + (m_example ? QStringLiteral(" · simulated data") : QString())
+                                                                                        + QStringLiteral("\n\n") + (m_material.notShown.isEmpty() ? QString() : notShownText(m_material) + QStringLiteral("\n\n")) + combinedText(c)).toUtf8();
     if (put) return put(data);
     QSaveFile f(path);
     return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit();

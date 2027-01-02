@@ -3,6 +3,7 @@
 // A sample without a history is one material with one component and one stage; nothing else is asked for.
 // Header names are unique across the linked program cores on purpose (they all use core/<name>.h).
 #include <cmath>
+#include <QJsonObject>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -28,6 +29,7 @@ enum class Redo { None, Refit, Remeasure };   // bad fit on good data vs a bad m
 // A name/value read from a file (conditions) or entered once (prep, stage parameters).
 struct Field {
     QString name, value;   // value "not stated" when the file does not say
+    QJsonObject extra;     // entries of a newer version's project file: not shown, written back unchanged (the same in every struct below)
 };
 inline const QString kNotStated = QStringLiteral("not stated");
 
@@ -43,6 +45,7 @@ struct Evidence {
     Seen seen = Seen::Possible;
     QString detail;     // the program's reason, short
     bool clear = false; // found beyond doubt: what else needs care in this measurement does not concern it
+    QJsonObject extra;
 };
 
 // How much of an element one line gives (XPS): kept apart from the compounds, with its own weight and reason.
@@ -53,6 +56,7 @@ struct Amount {
     QString reason;          // the program's own words on this line
     bool mixed = false;      // the signal may be another element's: it does not show that this one is there (nor does a file that does not say)
     double s = NAN;          // 1 σ, where the program gives one (XRD; LibreXPS gives none for its at.%)
+    QJsonObject extra;
 };
 
 // The amount of one compound among the crystalline phases found (XRD).
@@ -62,6 +66,7 @@ struct PhaseShare {
     double limit = NAN;      // not found: less than this wt%
     QString note;            // "or B": a phase with nearly the same lines, the amount is that of one of them
     QString mark;            // "1 line": what makes this amount a rough one; empty: nothing
+    QJsonObject extra;
 };
 
 // The mass changes of a TGA run, % of the initial mass (losses and gains positive).
@@ -74,6 +79,7 @@ struct MassChanges {
     double toT = NAN;            // °C, the end of the run
     bool typed = false;          // the gas was set by the user: kept when the file is analysed again
     double gainMidT = NAN;       // °C, where the rise is half done; NAN: not known (files before 0.2.1)
+    QJsonObject extra;
 };
 
 struct Measurement {
@@ -97,6 +103,7 @@ struct Measurement {
     QStringList sidecars;         // files that belong to it (pictures, text exports)
     QString date, by, note;       // typed in the table; the date also from the file when it states one
     QString stale;                // not saved: why the file could not be analysed again (missing, unreadable, ...); its result then enters no amounts
+    QJsonObject extra, amountsExtra;   // a newer version's entries of the measurement and of its "amounts"
 };
 bool hasResult(const Measurement &m);   // it holds some answer: evidence, a summary, amounts, phase shares or mass changes
 QString verdictText(const Measurement &m);   // its program's own answer, else the weight in words
@@ -109,6 +116,7 @@ struct Specimen {
     QStringList prep;             // e.g. "on foil", "dried in vacuum", "Ar transfer", "sputtered"
     QString recipe;               // electrodes made from a stage: e.g. "active : CMC = 9 : 1"
     QVector<Measurement> measurements;
+    QJsonObject extra;
 };
 
 // A step in the material's history. parent < 0: the first stage (as received / pristine).
@@ -119,11 +127,13 @@ struct Stage {
     int parent = -1;              // index into Component::stages; branches share a parent
     QVector<int> mixedWith;       // further samples it was made from (an electrode: active material + carbon + binder); all earlier in the list
     QVector<Specimen> specimens;
+    QJsonObject extra;
 };
 
 struct Component {
     QString name;                 // "cathode", "anode", "separator", "electrolyte extract"; "material" when single
     QVector<Stage> stages;
+    QJsonObject extra;
     QVector<int> children(int stage) const;   // stages whose parent is `stage`
     QVector<int> path(int stage) const;       // from the first stage to `stage`
     bool contains(int ancestor, int stage) const;   // ancestor is stage, or stage was made from it
@@ -139,6 +149,9 @@ struct Material {
     QString composition;          // what the user expects, weight %: "LiFePO4 90, PVDF 5, C 5"
     QStringList structures;       // the user's own reference structures for the XRD scans of this sample (CIF or card)
     QVector<Component> components;
+    bool simulated = false;       // the example sample, or a saved copy of it: made-up data, no files to look for
+    QJsonObject extra;            // a newer version's entries (and its format version)
+    QStringList notShown;         // not saved: what a newer version wrote that this one does not show (kept in extra)
     static Material single(const QString &name);   // one component, one stage: a sample without history
 };
 

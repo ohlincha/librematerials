@@ -1,6 +1,7 @@
 #pragma once
 // One material per JSON project file. Data files are referenced by path relative to the project file, never
-// copied. Unknown keys are kept out of the model (a newer file opens with what this version knows).
+// copied. Entries a newer version wrote are not shown but kept (extra in the model) and written back unchanged;
+// Material::notShown names them. A saved example ("simulated") looks for no files.
 #include "core/samplemodel.h"
 
 #include <QJsonObject>
@@ -13,5 +14,6 @@ Material fromJson(const QJsonObject &o, const QString &projectDir);  // and back
 bool saveProject(const Material &m, const QString &path, QString *error);
 QByteArray projectData(const Material &m, const QString &path);   // what saveProject writes to path
 bool loadProject(const QString &path, Material *m, QString *error);
+QString notShownText(const Material &m);   // the note on opening a newer version's file; empty: nothing hidden
 
 }  // namespace lm

@@ -56,6 +56,7 @@ Material exampleMaterial(const Measurement &madeXrd, const Measurement &cycledXr
     Material m;
     m.name = QStringLiteral("Example: LFP electrode");
     m.maker = QStringLiteral("example");
+    m.simulated = true;   // kept in a saved copy: it opens the same, marked as simulated
     m.chemistry = QStringLiteral("LFP");
     m.composition = QStringLiteral("LiFePO4 80, C 15, PVDF 5");
     Component c;

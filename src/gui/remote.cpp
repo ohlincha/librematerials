@@ -104,6 +104,7 @@ QJsonObject Remote::state() const {
         o[u("search")] = QJsonObject{{u("message"), l ? l->text() : QString()}, {u("found"), t ? t->rowCount() : 0}};
     }
     if (w.m_material.components.isEmpty()) return o[u("sample")] = QString(), o;
+    if (!w.m_material.notShown.isEmpty()) o[u("not_shown")] = list(w.m_material.notShown);   // a newer version's entries: kept and saved unchanged
     o[u("sample")] = w.m_material.name, o[u("kind")] = w.m_kind->text(), o[u("chemistry")] = w.m_material.chemistry, o[u("expected_composition")] = w.m_material.composition;
     o[u("view")] = kViews.value(w.m_pages->currentIndex());
     o[u("sample_structures")] = list(w.m_material.structures);
